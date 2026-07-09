@@ -1,0 +1,20 @@
+# Indexing Report
+
+- collection_name: `enterprise_knowledge`
+- qdrant_url: `http://localhost:6333`
+- embedding_provider: `openai`
+- embedding_model: `text-embedding-3-small`
+- embedding_dimensions: `1536`
+- vector_size: `1536`
+- distance_metric: `Cosine`
+- total_chunks_loaded: `279`
+- total_chunks_indexed: `279`
+- total_batches: `5`
+- failed_chunks: `0`
+- batch_size: `64`
+- approximate_total_characters: `901100`
+- openai_prompt_tokens: `174886`
+- openai_total_tokens: `174886`
+- started_at: `2026-07-08T15:07:44Z`
+- finished_at: `2026-07-08T15:07:53Z`
+- duration_seconds: `8.914`

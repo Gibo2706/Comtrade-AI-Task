@@ -1,0 +1,22 @@
+{
+  "approximate_total_characters": 901100,
+  "batch_size": 64,
+  "collection_name": "enterprise_knowledge",
+  "distance_metric": "Cosine",
+  "duration_seconds": 8.914,
+  "embedding_dimensions": 1536,
+  "embedding_model": "text-embedding-3-small",
+  "embedding_provider": "openai",
+  "failed_chunks": [],
+  "finished_at": "2026-07-08T15:07:53Z",
+  "openai_usage": {
+    "prompt_tokens": 174886,
+    "total_tokens": 174886
+  },
+  "qdrant_url": "http://localhost:6333",
+  "started_at": "2026-07-08T15:07:44Z",
+  "total_batches": 5,
+  "total_chunks_indexed": 279,
+  "total_chunks_loaded": 279,
+  "vector_size": 1536
+}

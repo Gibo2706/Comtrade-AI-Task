@@ -1,0 +1,1447 @@
+{
+  "candidate_k": 30,
+  "finished_at": "2026-07-08T08:32:06Z",
+  "started_at": "2026-07-08T08:32:01Z",
+  "summary": {
+    "expected_source_in_top_1_count": 6,
+    "expected_source_in_top_1_rate": 0.8571,
+    "expected_source_in_top_3_count": 7,
+    "expected_source_in_top_3_rate": 1.0,
+    "failed_tests": [],
+    "total_tests": 7
+  },
+  "tests": [
+    {
+      "error": null,
+      "expected_source_in_top_1": true,
+      "expected_source_in_top_3": true,
+      "expected_source_rank": 1,
+      "expected_strong_sources": [
+        "int_internal_security_escalation_matrix"
+      ],
+      "name": "phishing_clicked_link",
+      "query": "What should I do if I clicked a phishing link?",
+      "query_intent": {
+        "detected_topics": [
+          "security_escalation",
+          "phishing"
+        ],
+        "is_incident_or_security_action": true,
+        "is_procedural": true,
+        "is_request_or_approval": false,
+        "prefer_internal": true,
+        "query_type": "security_incident"
+      },
+      "supporting_sources": [
+        "pub_cisa_phishing_guidance"
+      ],
+      "top_result": {
+        "adjusted_score": 0.576359,
+        "authority_rank": 1,
+        "chunk_id": "int_internal_security_escalation_matrix__p005__chunk001",
+        "confidentiality": "Internal",
+        "doc_id": "int_internal_security_escalation_matrix",
+        "page_end": 6,
+        "page_start": 5,
+        "rank": 1,
+        "ranking_reasons": [
+          "security_incident_intent",
+          "internal_procedure_boost",
+          "topic_match_boost",
+          "internal_document_title_boost",
+          "target_internal_document_boost"
+        ],
+        "score": 0.4413594,
+        "section": "8. Example Employee Instructions",
+        "source": "internal/internal_security_escalation_matrix.pdf",
+        "title": "Internal Security Escalation Matrix",
+        "topic": "security_escalation"
+      },
+      "top_results": [
+        {
+          "adjusted_score": 0.576359,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_security_escalation_matrix__p005__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_security_escalation_matrix",
+          "page_end": 6,
+          "page_start": 5,
+          "rank": 1,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.4413594,
+          "section": "8. Example Employee Instructions",
+          "source": "internal/internal_security_escalation_matrix.pdf",
+          "title": "Internal Security Escalation Matrix",
+          "topic": "security_escalation"
+        },
+        {
+          "adjusted_score": 0.540329,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_security_escalation_matrix__p003__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_security_escalation_matrix",
+          "page_end": 5,
+          "page_start": 3,
+          "rank": 2,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.40532857,
+          "section": "5.5 Accidental Data Sharing",
+          "source": "internal/internal_security_escalation_matrix.pdf",
+          "title": "Internal Security Escalation Matrix",
+          "topic": "security_escalation"
+        },
+        {
+          "adjusted_score": 0.52976,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_security_escalation_matrix__p002__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_security_escalation_matrix",
+          "page_end": 4,
+          "page_start": 2,
+          "rank": 3,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.3947597,
+          "section": "5. Scenario Procedures",
+          "source": "internal/internal_security_escalation_matrix.pdf",
+          "title": "Internal Security Escalation Matrix",
+          "topic": "security_escalation"
+        },
+        {
+          "adjusted_score": 0.510824,
+          "authority_rank": 2,
+          "chunk_id": "pub_cisa_phishing_guidance__p010__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_cisa_phishing_guidance",
+          "page_end": 11,
+          "page_start": 10,
+          "rank": 4,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "official_guidance_supporting_boost",
+            "topic_match_boost"
+          ],
+          "score": 0.47082442,
+          "section": "10 CISA | NSA | FBI | MS-ISAC TLP:CLEAR",
+          "source": "public/cisa_phishing_guidance.pdf",
+          "title": "CISA Phishing Guidance - Stopping the Attack Cycle at Phase One",
+          "topic": "phishing"
+        },
+        {
+          "adjusted_score": 0.493032,
+          "authority_rank": 2,
+          "chunk_id": "pub_cisa_phishing_guidance__p003__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_cisa_phishing_guidance",
+          "page_end": 4,
+          "page_start": 3,
+          "rank": 5,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "official_guidance_supporting_boost",
+            "topic_match_boost"
+          ],
+          "score": 0.45303172,
+          "section": "3 CISA | NSA | FBI | MS-ISAC TLP:CLEAR",
+          "source": "public/cisa_phishing_guidance.pdf",
+          "title": "CISA Phishing Guidance - Stopping the Attack Cycle at Phase One",
+          "topic": "phishing"
+        },
+        {
+          "adjusted_score": 0.476358,
+          "authority_rank": 2,
+          "chunk_id": "pub_cisa_phishing_guidance__p011__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_cisa_phishing_guidance",
+          "page_end": 13,
+          "page_start": 11,
+          "rank": 6,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "official_guidance_supporting_boost",
+            "topic_match_boost"
+          ],
+          "score": 0.4363583,
+          "section": "11 CISA | NSA | FBI | MS-ISAC TLP:CLEAR",
+          "source": "public/cisa_phishing_guidance.pdf",
+          "title": "CISA Phishing Guidance - Stopping the Attack Cycle at Phase One",
+          "topic": "phishing"
+        },
+        {
+          "adjusted_score": 0.473729,
+          "authority_rank": 2,
+          "chunk_id": "pub_cisa_phishing_guidance__p004__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_cisa_phishing_guidance",
+          "page_end": 6,
+          "page_start": 4,
+          "rank": 7,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "official_guidance_supporting_boost",
+            "topic_match_boost"
+          ],
+          "score": 0.43372887,
+          "section": "4 CISA | NSA | FBI | MS-ISAC TLP:CLEAR",
+          "source": "public/cisa_phishing_guidance.pdf",
+          "title": "CISA Phishing Guidance - Stopping the Attack Cycle at Phase One",
+          "topic": "phishing"
+        },
+        {
+          "adjusted_score": 0.471415,
+          "authority_rank": 2,
+          "chunk_id": "pub_cisa_phishing_guidance__p007__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_cisa_phishing_guidance",
+          "page_end": 8,
+          "page_start": 7,
+          "rank": 8,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "official_guidance_supporting_boost",
+            "topic_match_boost"
+          ],
+          "score": 0.4314152,
+          "section": "7 CISA | NSA | FBI | MS-ISAC TLP:CLEAR",
+          "source": "public/cisa_phishing_guidance.pdf",
+          "title": "CISA Phishing Guidance - Stopping the Attack Cycle at Phase One",
+          "topic": "phishing"
+        }
+      ]
+    },
+    {
+      "error": null,
+      "expected_source_in_top_1": true,
+      "expected_source_in_top_3": true,
+      "expected_source_rank": 1,
+      "expected_strong_sources": [
+        "int_internal_software_request_process"
+      ],
+      "name": "non_standard_software_request",
+      "query": "How do I request non-standard software?",
+      "query_intent": {
+        "detected_topics": [
+          "software_request"
+        ],
+        "is_incident_or_security_action": false,
+        "is_procedural": true,
+        "is_request_or_approval": true,
+        "prefer_internal": true,
+        "query_type": "software_request"
+      },
+      "supporting_sources": [
+        "pub_new_hampshire_non_standard_software_request_procedure"
+      ],
+      "top_result": {
+        "adjusted_score": 0.728549,
+        "authority_rank": 1,
+        "chunk_id": "int_internal_software_request_process__p001__chunk001",
+        "confidentiality": "Internal",
+        "doc_id": "int_internal_software_request_process",
+        "page_end": 2,
+        "page_start": 1,
+        "rank": 1,
+        "ranking_reasons": [
+          "software_request_intent",
+          "internal_procedure_boost",
+          "topic_match_boost",
+          "internal_document_title_boost",
+          "target_internal_document_boost"
+        ],
+        "score": 0.5935487,
+        "section": "Internal Software Request Process",
+        "source": "internal/internal_software_request_process.pdf",
+        "title": "Internal Software Request Process",
+        "topic": "software_request"
+      },
+      "top_results": [
+        {
+          "adjusted_score": 0.728549,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_software_request_process__p001__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_software_request_process",
+          "page_end": 2,
+          "page_start": 1,
+          "rank": 1,
+          "ranking_reasons": [
+            "software_request_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.5935487,
+          "section": "Internal Software Request Process",
+          "source": "internal/internal_software_request_process.pdf",
+          "title": "Internal Software Request Process",
+          "topic": "software_request"
+        },
+        {
+          "adjusted_score": 0.697685,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_software_request_process__p004__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_software_request_process",
+          "page_end": 6,
+          "page_start": 4,
+          "rank": 2,
+          "ranking_reasons": [
+            "software_request_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.56268466,
+          "section": "License Review",
+          "source": "internal/internal_software_request_process.pdf",
+          "title": "Internal Software Request Process",
+          "topic": "software_request"
+        },
+        {
+          "adjusted_score": 0.632462,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_software_request_process__p002__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_software_request_process",
+          "page_end": 4,
+          "page_start": 2,
+          "rank": 3,
+          "ranking_reasons": [
+            "software_request_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.4974616,
+          "section": "5. Request Workflow",
+          "source": "internal/internal_software_request_process.pdf",
+          "title": "Internal Software Request Process",
+          "topic": "software_request"
+        },
+        {
+          "adjusted_score": 0.604498,
+          "authority_rank": 3,
+          "chunk_id": "pub_new_hampshire_non_standard_software_request_procedure__p001__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_new_hampshire_non_standard_software_request_procedure",
+          "page_end": 2,
+          "page_start": 1,
+          "rank": 4,
+          "ranking_reasons": [
+            "software_request_intent",
+            "authority_penalty",
+            "topic_match_boost"
+          ],
+          "score": 0.59449846,
+          "section": "State of New Hampshire",
+          "source": "public/new_hampshire_non_standard_software_request_procedure.pdf",
+          "title": "State of New Hampshire - Non-Standard Software Request SOP",
+          "topic": "software_request"
+        },
+        {
+          "adjusted_score": 0.47311,
+          "authority_rank": 3,
+          "chunk_id": "pub_new_hampshire_non_standard_software_request_procedure__p002__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_new_hampshire_non_standard_software_request_procedure",
+          "page_end": 4,
+          "page_start": 2,
+          "rank": 5,
+          "ranking_reasons": [
+            "software_request_intent",
+            "authority_penalty",
+            "topic_match_boost"
+          ],
+          "score": 0.4631101,
+          "section": "b. Toll Free Number",
+          "source": "public/new_hampshire_non_standard_software_request_procedure.pdf",
+          "title": "State of New Hampshire - Non-Standard Software Request SOP",
+          "topic": "software_request"
+        },
+        {
+          "adjusted_score": 0.413694,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_it_service_catalog__p002__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_it_service_catalog",
+          "page_end": 4,
+          "page_start": 2,
+          "rank": 6,
+          "ranking_reasons": [
+            "software_request_intent"
+          ],
+          "score": 0.41369432,
+          "section": "4. Incident Priority Levels",
+          "source": "internal/internal_it_service_catalog.pdf",
+          "title": "Internal IT Service Catalog",
+          "topic": "it_service_catalog"
+        },
+        {
+          "adjusted_score": 0.403958,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_it_service_catalog__p001__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_it_service_catalog",
+          "page_end": 2,
+          "page_start": 1,
+          "rank": 7,
+          "ranking_reasons": [
+            "software_request_intent"
+          ],
+          "score": 0.40395835,
+          "section": "Internal IT Service Catalog",
+          "source": "internal/internal_it_service_catalog.pdf",
+          "title": "Internal IT Service Catalog",
+          "topic": "it_service_catalog"
+        },
+        {
+          "adjusted_score": 0.380437,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_software_request_process__p006__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_software_request_process",
+          "page_end": 6,
+          "page_start": 6,
+          "rank": 8,
+          "ranking_reasons": [
+            "software_request_intent",
+            "topic_match_boost"
+          ],
+          "score": 0.35043746,
+          "section": "12. Version History",
+          "source": "internal/internal_software_request_process.pdf",
+          "title": "Internal Software Request Process",
+          "topic": "software_request"
+        }
+      ]
+    },
+    {
+      "error": null,
+      "expected_source_in_top_1": true,
+      "expected_source_in_top_3": true,
+      "expected_source_rank": 1,
+      "expected_strong_sources": [
+        "int_internal_access_request_process"
+      ],
+      "name": "admin_access_approval",
+      "query": "Who approves admin access to production systems?",
+      "query_intent": {
+        "detected_topics": [
+          "access_request",
+          "access_management"
+        ],
+        "is_incident_or_security_action": false,
+        "is_procedural": true,
+        "is_request_or_approval": true,
+        "prefer_internal": true,
+        "query_type": "access_request"
+      },
+      "supporting_sources": [
+        "pub_trinity_user_access_management_policy"
+      ],
+      "top_result": {
+        "adjusted_score": 0.758534,
+        "authority_rank": 1,
+        "chunk_id": "int_internal_access_request_process__p002__chunk001",
+        "confidentiality": "Internal",
+        "doc_id": "int_internal_access_request_process",
+        "page_end": 4,
+        "page_start": 2,
+        "rank": 1,
+        "ranking_reasons": [
+          "access_request_intent",
+          "internal_procedure_boost",
+          "topic_match_boost",
+          "internal_document_title_boost",
+          "target_internal_document_boost"
+        ],
+        "score": 0.62353384,
+        "section": "5. Request Workflow",
+        "source": "internal/internal_access_request_process.pdf",
+        "title": "Internal Access Request Process",
+        "topic": "access_request"
+      },
+      "top_results": [
+        {
+          "adjusted_score": 0.758534,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_access_request_process__p002__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_access_request_process",
+          "page_end": 4,
+          "page_start": 2,
+          "rank": 1,
+          "ranking_reasons": [
+            "access_request_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.62353384,
+          "section": "5. Request Workflow",
+          "source": "internal/internal_access_request_process.pdf",
+          "title": "Internal Access Request Process",
+          "topic": "access_request"
+        },
+        {
+          "adjusted_score": 0.720638,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_access_request_process__p004__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_access_request_process",
+          "page_end": 6,
+          "page_start": 4,
+          "rank": 2,
+          "ranking_reasons": [
+            "access_request_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.58563805,
+          "section": "9. Access Review",
+          "source": "internal/internal_access_request_process.pdf",
+          "title": "Internal Access Request Process",
+          "topic": "access_request"
+        },
+        {
+          "adjusted_score": 0.651911,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_access_request_process__p001__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_access_request_process",
+          "page_end": 2,
+          "page_start": 1,
+          "rank": 3,
+          "ranking_reasons": [
+            "access_request_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.51691103,
+          "section": "Internal Access Request Process",
+          "source": "internal/internal_access_request_process.pdf",
+          "title": "Internal Access Request Process",
+          "topic": "access_request"
+        },
+        {
+          "adjusted_score": 0.641317,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_access_request_process__p006__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_access_request_process",
+          "page_end": 6,
+          "page_start": 6,
+          "rank": 4,
+          "ranking_reasons": [
+            "access_request_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.50631726,
+          "section": "System Production Kubernetes cluster CDE-PROD-EU1",
+          "source": "internal/internal_access_request_process.pdf",
+          "title": "Internal Access Request Process",
+          "topic": "access_request"
+        },
+        {
+          "adjusted_score": 0.523761,
+          "authority_rank": 3,
+          "chunk_id": "pub_trinity_user_access_management_policy__p002__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_trinity_user_access_management_policy",
+          "page_end": 4,
+          "page_start": 2,
+          "rank": 5,
+          "ranking_reasons": [
+            "access_request_intent",
+            "authority_penalty",
+            "topic_match_boost"
+          ],
+          "score": 0.51376146,
+          "section": "Process Overview",
+          "source": "public/trinity_user_access_management_policy.pdf",
+          "title": "Trinity University User Access Management Policy",
+          "topic": "access_management"
+        },
+        {
+          "adjusted_score": 0.451494,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_61r3__p029__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_61r3",
+          "page_end": 30,
+          "page_start": 29,
+          "rank": 6,
+          "ranking_reasons": [
+            "access_request_intent",
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.44149446,
+          "section": "Preparation Identify (all Categories)",
+          "source": "public/nist_sp_800_61r3_incident_response.pdf",
+          "title": "NIST SP 800-61 Rev. 3 - Incident Response Recommendations and Considerations for Cybersecurity Risk Management",
+          "topic": "incident_response"
+        },
+        {
+          "adjusted_score": 0.439618,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_software_request_process__p004__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_software_request_process",
+          "page_end": 6,
+          "page_start": 4,
+          "rank": 7,
+          "ranking_reasons": [
+            "access_request_intent"
+          ],
+          "score": 0.43961823,
+          "section": "License Review",
+          "source": "internal/internal_software_request_process.pdf",
+          "title": "Internal Software Request Process",
+          "topic": "software_request"
+        },
+        {
+          "adjusted_score": 0.437424,
+          "authority_rank": 3,
+          "chunk_id": "pub_trinity_user_access_management_policy__p001__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_trinity_user_access_management_policy",
+          "page_end": 2,
+          "page_start": 1,
+          "rank": 8,
+          "ranking_reasons": [
+            "access_request_intent",
+            "authority_penalty",
+            "topic_match_boost"
+          ],
+          "score": 0.4274244,
+          "section": "Document Number: ITS-0029 Date Published(sys): 12/11/2024",
+          "source": "public/trinity_user_access_management_policy.pdf",
+          "title": "Trinity University User Access Management Policy",
+          "topic": "access_management"
+        }
+      ]
+    },
+    {
+      "error": null,
+      "expected_source_in_top_1": false,
+      "expected_source_in_top_3": true,
+      "expected_source_rank": 2,
+      "expected_strong_sources": [
+        "int_internal_it_service_catalog"
+      ],
+      "name": "p1_p2_incidents",
+      "query": "What are P1 and P2 incidents?",
+      "query_intent": {
+        "detected_topics": [
+          "it_service_catalog",
+          "service_desk_sla"
+        ],
+        "is_incident_or_security_action": false,
+        "is_procedural": true,
+        "is_request_or_approval": false,
+        "prefer_internal": true,
+        "query_type": "service_desk_sla"
+      },
+      "supporting_sources": [
+        "pub_eu_oots_service_desk_sla"
+      ],
+      "top_result": {
+        "adjusted_score": 0.512567,
+        "authority_rank": 2,
+        "chunk_id": "pub_eu_oots_service_desk_sla__p006__chunk001",
+        "confidentiality": "Public",
+        "doc_id": "pub_eu_oots_service_desk_sla",
+        "page_end": 8,
+        "page_start": 6,
+        "rank": 1,
+        "ranking_reasons": [
+          "service_desk_sla_intent",
+          "official_guidance_supporting_boost",
+          "topic_match_boost"
+        ],
+        "score": 0.4725673,
+        "section": "3.1. Incident Management",
+        "source": "public/eu_oots_service_desk_sla.pdf",
+        "title": "European Commission OOTS Service Desk SLA",
+        "topic": "service_desk_sla"
+      },
+      "top_results": [
+        {
+          "adjusted_score": 0.512567,
+          "authority_rank": 2,
+          "chunk_id": "pub_eu_oots_service_desk_sla__p006__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_eu_oots_service_desk_sla",
+          "page_end": 8,
+          "page_start": 6,
+          "rank": 1,
+          "ranking_reasons": [
+            "service_desk_sla_intent",
+            "official_guidance_supporting_boost",
+            "topic_match_boost"
+          ],
+          "score": 0.4725673,
+          "section": "3.1. Incident Management",
+          "source": "public/eu_oots_service_desk_sla.pdf",
+          "title": "European Commission OOTS Service Desk SLA",
+          "topic": "service_desk_sla"
+        },
+        {
+          "adjusted_score": 0.506481,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_it_service_catalog__p002__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_it_service_catalog",
+          "page_end": 4,
+          "page_start": 2,
+          "rank": 2,
+          "ranking_reasons": [
+            "service_desk_sla_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.37148058,
+          "section": "4. Incident Priority Levels",
+          "source": "internal/internal_it_service_catalog.pdf",
+          "title": "Internal IT Service Catalog",
+          "topic": "it_service_catalog"
+        },
+        {
+          "adjusted_score": 0.466281,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_security_escalation_matrix__p001__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_security_escalation_matrix",
+          "page_end": 2,
+          "page_start": 1,
+          "rank": 3,
+          "ranking_reasons": [
+            "service_desk_sla_intent",
+            "internal_procedure_boost",
+            "internal_document_title_boost"
+          ],
+          "score": 0.38628137,
+          "section": "Internal Security Escalation Matrix",
+          "source": "internal/internal_security_escalation_matrix.pdf",
+          "title": "Internal Security Escalation Matrix",
+          "topic": "security_escalation"
+        },
+        {
+          "adjusted_score": 0.460551,
+          "authority_rank": 2,
+          "chunk_id": "pub_eu_oots_service_desk_sla__p008__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_eu_oots_service_desk_sla",
+          "page_end": 9,
+          "page_start": 8,
+          "rank": 4,
+          "ranking_reasons": [
+            "service_desk_sla_intent",
+            "official_guidance_supporting_boost",
+            "topic_match_boost"
+          ],
+          "score": 0.42055082,
+          "section": "4. CONTACT INFORMATION",
+          "source": "public/eu_oots_service_desk_sla.pdf",
+          "title": "European Commission OOTS Service Desk SLA",
+          "topic": "service_desk_sla"
+        },
+        {
+          "adjusted_score": 0.428353,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_61r3__p035__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_61r3",
+          "page_end": 37,
+          "page_start": 35,
+          "rank": 5,
+          "ranking_reasons": [
+            "service_desk_sla_intent"
+          ],
+          "score": 0.42835307,
+          "section": "Preparation Identify (all Categories)",
+          "source": "public/nist_sp_800_61r3_incident_response.pdf",
+          "title": "NIST SP 800-61 Rev. 3 - Incident Response Recommendations and Considerations for Cybersecurity Risk Management",
+          "topic": "incident_response"
+        },
+        {
+          "adjusted_score": 0.426216,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_61r3__p034__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_61r3",
+          "page_end": 35,
+          "page_start": 34,
+          "rank": 6,
+          "ranking_reasons": [
+            "service_desk_sla_intent"
+          ],
+          "score": 0.4262159,
+          "section": "Preparation Identify (all Categories)",
+          "source": "public/nist_sp_800_61r3_incident_response.pdf",
+          "title": "NIST SP 800-61 Rev. 3 - Incident Response Recommendations and Considerations for Cybersecurity Risk Management",
+          "topic": "incident_response"
+        },
+        {
+          "adjusted_score": 0.422559,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_61r3__p029__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_61r3",
+          "page_end": 30,
+          "page_start": 29,
+          "rank": 7,
+          "ranking_reasons": [
+            "service_desk_sla_intent"
+          ],
+          "score": 0.42255893,
+          "section": "Preparation Identify (all Categories)",
+          "source": "public/nist_sp_800_61r3_incident_response.pdf",
+          "title": "NIST SP 800-61 Rev. 3 - Incident Response Recommendations and Considerations for Cybersecurity Risk Management",
+          "topic": "incident_response"
+        },
+        {
+          "adjusted_score": 0.417789,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_61r3__p030__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_61r3",
+          "page_end": 32,
+          "page_start": 30,
+          "rank": 8,
+          "ranking_reasons": [
+            "service_desk_sla_intent"
+          ],
+          "score": 0.41778904,
+          "section": "Preparation Identify (all Categories)",
+          "source": "public/nist_sp_800_61r3_incident_response.pdf",
+          "title": "NIST SP 800-61 Rev. 3 - Incident Response Recommendations and Considerations for Cybersecurity Risk Management",
+          "topic": "incident_response"
+        }
+      ]
+    },
+    {
+      "error": null,
+      "expected_source_in_top_1": true,
+      "expected_source_in_top_3": true,
+      "expected_source_rank": 1,
+      "expected_strong_sources": [
+        "int_internal_security_escalation_matrix"
+      ],
+      "name": "stolen_laptop",
+      "query": "What should I do if my laptop is stolen?",
+      "query_intent": {
+        "detected_topics": [],
+        "is_incident_or_security_action": false,
+        "is_procedural": true,
+        "is_request_or_approval": false,
+        "prefer_internal": true,
+        "query_type": "internal_procedure"
+      },
+      "supporting_sources": [],
+      "top_result": {
+        "adjusted_score": 0.535746,
+        "authority_rank": 1,
+        "chunk_id": "int_internal_security_escalation_matrix__p002__chunk001",
+        "confidentiality": "Internal",
+        "doc_id": "int_internal_security_escalation_matrix",
+        "page_end": 4,
+        "page_start": 2,
+        "rank": 1,
+        "ranking_reasons": [
+          "internal_procedure_intent",
+          "internal_procedure_boost",
+          "internal_document_title_boost"
+        ],
+        "score": 0.45574623,
+        "section": "5. Scenario Procedures",
+        "source": "internal/internal_security_escalation_matrix.pdf",
+        "title": "Internal Security Escalation Matrix",
+        "topic": "security_escalation"
+      },
+      "top_results": [
+        {
+          "adjusted_score": 0.535746,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_security_escalation_matrix__p002__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_security_escalation_matrix",
+          "page_end": 4,
+          "page_start": 2,
+          "rank": 1,
+          "ranking_reasons": [
+            "internal_procedure_intent",
+            "internal_procedure_boost",
+            "internal_document_title_boost"
+          ],
+          "score": 0.45574623,
+          "section": "5. Scenario Procedures",
+          "source": "internal/internal_security_escalation_matrix.pdf",
+          "title": "Internal Security Escalation Matrix",
+          "topic": "security_escalation"
+        },
+        {
+          "adjusted_score": 0.353372,
+          "authority_rank": 2,
+          "chunk_id": "pub_cisa_stopransomware_guide__p021__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_cisa_stopransomware_guide",
+          "page_end": 22,
+          "page_start": 21,
+          "rank": 2,
+          "ranking_reasons": [
+            "internal_procedure_intent",
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.3433716,
+          "section": "Page | 21 TLP:CLEAR",
+          "source": "public/cisa_stopransomware_guide.pdf",
+          "title": "CISA StopRansomware Guide",
+          "topic": "ransomware"
+        },
+        {
+          "adjusted_score": 0.34466,
+          "authority_rank": 2,
+          "chunk_id": "pub_cisa_stopransomware_guide__p025__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_cisa_stopransomware_guide",
+          "page_end": 26,
+          "page_start": 25,
+          "rank": 3,
+          "ranking_reasons": [
+            "internal_procedure_intent",
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.33466032,
+          "section": "Page | 25 TLP:CLEAR",
+          "source": "public/cisa_stopransomware_guide.pdf",
+          "title": "CISA StopRansomware Guide",
+          "topic": "ransomware"
+        },
+        {
+          "adjusted_score": 0.340087,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_46r2__p033__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_46r2",
+          "page_end": 34,
+          "page_start": 33,
+          "rank": 4,
+          "ranking_reasons": [
+            "internal_procedure_intent"
+          ],
+          "score": 0.34008673,
+          "section": "4.1 Securing Telework PCs",
+          "source": "public/nist_sp_800_46r2_telework_remote_access_byod.pdf",
+          "title": "NIST SP 800-46 Rev. 2 - Guide to Enterprise Telework, Remote Access, and Bring Your Own Device Security",
+          "topic": "remote_access_vpn_byod"
+        },
+        {
+          "adjusted_score": 0.337388,
+          "authority_rank": 2,
+          "chunk_id": "pub_cisa_stopransomware_guide__p024__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_cisa_stopransomware_guide",
+          "page_end": 25,
+          "page_start": 24,
+          "rank": 5,
+          "ranking_reasons": [
+            "internal_procedure_intent",
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.327388,
+          "section": "U.S. Secret Service field",
+          "source": "public/cisa_stopransomware_guide.pdf",
+          "title": "CISA StopRansomware Guide",
+          "topic": "ransomware"
+        },
+        {
+          "adjusted_score": 0.331983,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_46r2__p013__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_46r2",
+          "page_end": 14,
+          "page_start": 13,
+          "rank": 6,
+          "ranking_reasons": [
+            "internal_procedure_intent"
+          ],
+          "score": 0.33198336,
+          "section": "2. Overview of Enterprise Telework and Remote Access Security",
+          "source": "public/nist_sp_800_46r2_telework_remote_access_byod.pdf",
+          "title": "NIST SP 800-46 Rev. 2 - Guide to Enterprise Telework, Remote Access, and Bring Your Own Device Security",
+          "topic": "remote_access_vpn_byod"
+        },
+        {
+          "adjusted_score": 0.330648,
+          "authority_rank": 2,
+          "chunk_id": "pub_cisa_stopransomware_guide__p019__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_cisa_stopransomware_guide",
+          "page_end": 21,
+          "page_start": 19,
+          "rank": 7,
+          "ranking_reasons": [
+            "internal_procedure_intent",
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.3206483,
+          "section": "Page | 19 TLP:CLEAR",
+          "source": "public/cisa_stopransomware_guide.pdf",
+          "title": "CISA StopRansomware Guide",
+          "topic": "ransomware"
+        },
+        {
+          "adjusted_score": 0.328531,
+          "authority_rank": 2,
+          "chunk_id": "pub_cisa_stopransomware_guide__p023__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_cisa_stopransomware_guide",
+          "page_end": 24,
+          "page_start": 23,
+          "rank": 8,
+          "ranking_reasons": [
+            "internal_procedure_intent",
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.31853104,
+          "section": "Page | 23 TLP:CLEAR",
+          "source": "public/cisa_stopransomware_guide.pdf",
+          "title": "CISA StopRansomware Guide",
+          "topic": "ransomware"
+        }
+      ]
+    },
+    {
+      "error": null,
+      "expected_source_in_top_1": true,
+      "expected_source_in_top_3": true,
+      "expected_source_rank": 1,
+      "expected_strong_sources": [
+        "pub_lshtm_data_classification_policy"
+      ],
+      "name": "confidential_data_classification",
+      "query": "How is confidential data classified?",
+      "query_intent": {
+        "detected_topics": [
+          "data_classification"
+        ],
+        "is_incident_or_security_action": false,
+        "is_procedural": false,
+        "is_request_or_approval": false,
+        "prefer_internal": false,
+        "query_type": "general_reference"
+      },
+      "supporting_sources": [],
+      "top_result": {
+        "adjusted_score": 0.720882,
+        "authority_rank": 3,
+        "chunk_id": "pub_lshtm_data_classification_policy__p002__chunk001",
+        "confidentiality": "Public",
+        "doc_id": "pub_lshtm_data_classification_policy",
+        "page_end": 3,
+        "page_start": 2,
+        "rank": 1,
+        "ranking_reasons": [
+          "topic_match_boost"
+        ],
+        "score": 0.6908816,
+        "section": "3.5 Data Classifications",
+        "source": "public/lshtm_data_classification_and_handling_policy.pdf",
+        "title": "LSHTM Data Classification and Handling Policy",
+        "topic": "data_classification"
+      },
+      "top_results": [
+        {
+          "adjusted_score": 0.720882,
+          "authority_rank": 3,
+          "chunk_id": "pub_lshtm_data_classification_policy__p002__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_lshtm_data_classification_policy",
+          "page_end": 3,
+          "page_start": 2,
+          "rank": 1,
+          "ranking_reasons": [
+            "topic_match_boost"
+          ],
+          "score": 0.6908816,
+          "section": "3.5 Data Classifications",
+          "source": "public/lshtm_data_classification_and_handling_policy.pdf",
+          "title": "LSHTM Data Classification and Handling Policy",
+          "topic": "data_classification"
+        },
+        {
+          "adjusted_score": 0.657479,
+          "authority_rank": 3,
+          "chunk_id": "pub_lshtm_data_classification_policy__p003__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_lshtm_data_classification_policy",
+          "page_end": 5,
+          "page_start": 3,
+          "rank": 2,
+          "ranking_reasons": [
+            "topic_match_boost"
+          ],
+          "score": 0.6274791,
+          "section": "4 Data Classification and handling guidelines",
+          "source": "public/lshtm_data_classification_and_handling_policy.pdf",
+          "title": "LSHTM Data Classification and Handling Policy",
+          "topic": "data_classification"
+        },
+        {
+          "adjusted_score": 0.59036,
+          "authority_rank": 3,
+          "chunk_id": "pub_lshtm_data_classification_policy__p001__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_lshtm_data_classification_policy",
+          "page_end": 2,
+          "page_start": 1,
+          "rank": 3,
+          "ranking_reasons": [
+            "topic_match_boost"
+          ],
+          "score": 0.56035995,
+          "section": "Data Classification & Handling Policy",
+          "source": "public/lshtm_data_classification_and_handling_policy.pdf",
+          "title": "LSHTM Data Classification and Handling Policy",
+          "topic": "data_classification"
+        },
+        {
+          "adjusted_score": 0.48249,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_46r2__p042__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_46r2",
+          "page_end": 43,
+          "page_start": 42,
+          "rank": 4,
+          "ranking_reasons": [
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.47248974,
+          "section": "Table 5-1. Example of Access Tiers",
+          "source": "public/nist_sp_800_46r2_telework_remote_access_byod.pdf",
+          "title": "NIST SP 800-46 Rev. 2 - Guide to Enterprise Telework, Remote Access, and Bring Your Own Device Security",
+          "topic": "remote_access_vpn_byod"
+        },
+        {
+          "adjusted_score": 0.433879,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_46r2__p035__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_46r2",
+          "page_end": 35,
+          "page_start": 35,
+          "rank": 5,
+          "ranking_reasons": [
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.42387873,
+          "section": "4.3 Protecting Data on Telework Client Devices",
+          "source": "public/nist_sp_800_46r2_telework_remote_access_byod.pdf",
+          "title": "NIST SP 800-46 Rev. 2 - Guide to Enterprise Telework, Remote Access, and Bring Your Own Device Security",
+          "topic": "remote_access_vpn_byod"
+        },
+        {
+          "adjusted_score": 0.421482,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_46r2__p035__chunk002",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_46r2",
+          "page_end": 36,
+          "page_start": 35,
+          "rank": 6,
+          "ranking_reasons": [
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.41148186,
+          "section": "4.3.1 Encrypting Data at Rest",
+          "source": "public/nist_sp_800_46r2_telework_remote_access_byod.pdf",
+          "title": "NIST SP 800-46 Rev. 2 - Guide to Enterprise Telework, Remote Access, and Bring Your Own Device Security",
+          "topic": "remote_access_vpn_byod"
+        },
+        {
+          "adjusted_score": 0.40451,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_61r3__p024__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_61r3",
+          "page_end": 26,
+          "page_start": 24,
+          "rank": 7,
+          "ranking_reasons": [
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.39451033,
+          "section": "Preparation Identify (all Categories)",
+          "source": "public/nist_sp_800_61r3_incident_response.pdf",
+          "title": "NIST SP 800-61 Rev. 3 - Incident Response Recommendations and Considerations for Cybersecurity Risk Management",
+          "topic": "incident_response"
+        },
+        {
+          "adjusted_score": 0.40427,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_46r2__p027__chunk003",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_46r2",
+          "page_end": 28,
+          "page_start": 27,
+          "rank": 8,
+          "ranking_reasons": [
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.39427015,
+          "section": "3.3.3 Access Control for Network Communications",
+          "source": "public/nist_sp_800_46r2_telework_remote_access_byod.pdf",
+          "title": "NIST SP 800-46 Rev. 2 - Guide to Enterprise Telework, Remote Access, and Bring Your Own Device Security",
+          "topic": "remote_access_vpn_byod"
+        }
+      ]
+    },
+    {
+      "error": null,
+      "expected_source_in_top_1": true,
+      "expected_source_in_top_3": true,
+      "expected_source_rank": 1,
+      "expected_strong_sources": [
+        "int_internal_it_service_catalog",
+        "int_internal_security_escalation_matrix"
+      ],
+      "name": "lost_mfa_device",
+      "query": "What should I do if I lost my MFA device?",
+      "query_intent": {
+        "detected_topics": [
+          "security_escalation",
+          "it_service_catalog",
+          "mfa_authentication"
+        ],
+        "is_incident_or_security_action": true,
+        "is_procedural": true,
+        "is_request_or_approval": false,
+        "prefer_internal": true,
+        "query_type": "security_incident"
+      },
+      "supporting_sources": [
+        "pub_nist_sp_800_63b4"
+      ],
+      "top_result": {
+        "adjusted_score": 0.578706,
+        "authority_rank": 1,
+        "chunk_id": "int_internal_security_escalation_matrix__p002__chunk001",
+        "confidentiality": "Internal",
+        "doc_id": "int_internal_security_escalation_matrix",
+        "page_end": 4,
+        "page_start": 2,
+        "rank": 1,
+        "ranking_reasons": [
+          "security_incident_intent",
+          "internal_procedure_boost",
+          "topic_match_boost",
+          "internal_document_title_boost",
+          "target_internal_document_boost"
+        ],
+        "score": 0.44370592,
+        "section": "5. Scenario Procedures",
+        "source": "internal/internal_security_escalation_matrix.pdf",
+        "title": "Internal Security Escalation Matrix",
+        "topic": "security_escalation"
+      },
+      "top_results": [
+        {
+          "adjusted_score": 0.578706,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_security_escalation_matrix__p002__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_security_escalation_matrix",
+          "page_end": 4,
+          "page_start": 2,
+          "rank": 1,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.44370592,
+          "section": "5. Scenario Procedures",
+          "source": "internal/internal_security_escalation_matrix.pdf",
+          "title": "Internal Security Escalation Matrix",
+          "topic": "security_escalation"
+        },
+        {
+          "adjusted_score": 0.512726,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_security_escalation_matrix__p003__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_security_escalation_matrix",
+          "page_end": 5,
+          "page_start": 3,
+          "rank": 2,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "internal_procedure_boost",
+            "topic_match_boost",
+            "internal_document_title_boost",
+            "target_internal_document_boost"
+          ],
+          "score": 0.37772602,
+          "section": "5.5 Accidental Data Sharing",
+          "source": "internal/internal_security_escalation_matrix.pdf",
+          "title": "Internal Security Escalation Matrix",
+          "topic": "security_escalation"
+        },
+        {
+          "adjusted_score": 0.37914,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_63b4__p075__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_63b4",
+          "page_end": 76,
+          "page_start": 75,
+          "rank": 3,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "official_guidance_supporting_boost",
+            "topic_match_boost"
+          ],
+          "score": 0.33913988,
+          "section": "Authenticator Threat Mitigation Mechanisms Normative Reference Sections",
+          "source": "public/nist_sp_800_63b4_authentication_authenticator_management.pdf",
+          "title": "NIST SP 800-63B-4 - Digital Identity Guidelines: Authentication and Authenticator Management",
+          "topic": "mfa_authentication"
+        },
+        {
+          "adjusted_score": 0.361827,
+          "authority_rank": 2,
+          "chunk_id": "pub_cisa_phishing_guidance__p004__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_cisa_phishing_guidance",
+          "page_end": 6,
+          "page_start": 4,
+          "rank": 4,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "official_guidance_supporting_boost"
+          ],
+          "score": 0.35182738,
+          "section": "4 CISA | NSA | FBI | MS-ISAC TLP:CLEAR",
+          "source": "public/cisa_phishing_guidance.pdf",
+          "title": "CISA Phishing Guidance - Stopping the Attack Cycle at Phase One",
+          "topic": "phishing"
+        },
+        {
+          "adjusted_score": 0.354742,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_63b4__p040__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_63b4",
+          "page_end": 41,
+          "page_start": 40,
+          "rank": 5,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "official_guidance_supporting_boost",
+            "topic_match_boost"
+          ],
+          "score": 0.3147417,
+          "section": "3.2.1. Physical Authenticators",
+          "source": "public/nist_sp_800_63b4_authentication_authenticator_management.pdf",
+          "title": "NIST SP 800-63B-4 - Digital Identity Guidelines: Authentication and Authenticator Management",
+          "topic": "mfa_authentication"
+        },
+        {
+          "adjusted_score": 0.347095,
+          "authority_rank": 1,
+          "chunk_id": "int_internal_it_service_catalog__p004__chunk001",
+          "confidentiality": "Internal",
+          "doc_id": "int_internal_it_service_catalog",
+          "page_end": 6,
+          "page_start": 4,
+          "rank": 6,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "topic_match_boost"
+          ],
+          "score": 0.31709522,
+          "section": "Employee Commitments",
+          "source": "internal/internal_it_service_catalog.pdf",
+          "title": "Internal IT Service Catalog",
+          "topic": "it_service_catalog"
+        },
+        {
+          "adjusted_score": 0.34317,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_63b4__p073__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_63b4",
+          "page_end": 75,
+          "page_start": 73,
+          "rank": 7,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "official_guidance_supporting_boost",
+            "topic_match_boost"
+          ],
+          "score": 0.30317044,
+          "section": "Authenticator Threat Mitigation Mechanisms Normative Reference Sections",
+          "source": "public/nist_sp_800_63b4_authentication_authenticator_management.pdf",
+          "title": "NIST SP 800-63B-4 - Digital Identity Guidelines: Authentication and Authenticator Management",
+          "topic": "mfa_authentication"
+        },
+        {
+          "adjusted_score": 0.336371,
+          "authority_rank": 2,
+          "chunk_id": "pub_nist_sp_800_63b4__p052__chunk001",
+          "confidentiality": "Public",
+          "doc_id": "pub_nist_sp_800_63b4",
+          "page_end": 54,
+          "page_start": 52,
+          "rank": 8,
+          "ranking_reasons": [
+            "security_incident_intent",
+            "official_guidance_supporting_boost",
+            "topic_match_boost"
+          ],
+          "score": 0.29637074,
+          "section": "4. Authenticator Event Management",
+          "source": "public/nist_sp_800_63b4_authentication_authenticator_management.pdf",
+          "title": "NIST SP 800-63B-4 - Digital Identity Guidelines: Authentication and Authenticator Management",
+          "topic": "mfa_authentication"
+        }
+      ]
+    }
+  ],
+  "top_k": 8
+}

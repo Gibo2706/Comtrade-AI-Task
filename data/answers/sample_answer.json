@@ -1,0 +1,53 @@
+{
+  "question": "What should I do if I clicked a phishing link?",
+  "answer": null,
+  "citations": [],
+  "used_citation_ids": [],
+  "unused_context_citation_ids": [],
+  "retrieval": {
+    "candidate_k": 30,
+    "top_k": 8,
+    "retrieved_candidate_count": 0,
+    "selected_context_chunk_count": 0,
+    "selected_context_chunks": [],
+    "query_intent": {},
+    "use_post_ranking": true
+  },
+  "llm": {
+    "provider": "openai_compatible",
+    "model": null,
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "total_tokens": null,
+    "latency_ms": 0,
+    "raw_metadata": {}
+  },
+  "guardrails": {
+    "refused": true,
+    "reason": "sample_not_generated_without_llm_credentials",
+    "warnings": [
+      "Set LLM_API_KEY and LLM_MODEL, then run the documented sample command to generate a real answer."
+    ]
+  },
+  "timing": {
+    "embedding_ms": 0,
+    "qdrant_search_ms": 0,
+    "retrieval_total_ms": 0,
+    "post_ranking_ms": 0,
+    "context_builder_ms": 0,
+    "guardrail_ms": 0,
+    "llm_ms": 0,
+    "citation_validation_ms": 0,
+    "output_formatting_ms": 0,
+    "total_ms": 0
+  },
+  "query_embedding_cache": {
+    "enabled": true,
+    "hit": false,
+    "path": "data/cache/query_embeddings.sqlite",
+    "query_hash": null,
+    "invalidated": false,
+    "warning": null
+  },
+  "latency_ms": 0
+}
