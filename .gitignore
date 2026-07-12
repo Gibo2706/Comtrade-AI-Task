@@ -3,6 +3,7 @@
 .pytest_cache/
 .deepeval/
 .deepeval_telemetry.txt
+SOT.md
 __pycache__/
 *.py[cod]
 data/cache/
