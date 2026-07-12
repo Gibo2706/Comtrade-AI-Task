@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,7 @@ from src.generation.answer_service import AnswerOptions, generate_answer_result
 from src.generation.streaming import AnswerStreamEvent, stream_answer_result
 from src.retrieval.models import SearchFilters
 from src.storage.repositories import AppRepository
+from src.version import PROJECT_VERSION
 
 
 AnswerGenerator = Callable[[AskRequest], dict[str, Any]]
@@ -25,7 +27,6 @@ class ApiSettings:
     reload: bool
     cors_origins: tuple[str, ...]
     database_path: Path
-    default_streaming: bool
     store_conversations: bool
     store_debug: bool
 
@@ -36,7 +37,7 @@ def get_api_settings() -> ApiSettings:
         configured_database_path = PROJECT_ROOT / configured_database_path
 
     return ApiSettings(
-        host=get_env_str("API_HOST", "0.0.0.0"),
+        host=get_env_str("API_HOST", "127.0.0.1"),
         port=get_env_int("API_PORT", 8000),
         reload=get_env_bool("API_RELOAD", True),
         cors_origins=_parse_cors_origins(
@@ -46,14 +47,13 @@ def get_api_settings() -> ApiSettings:
             )
         ),
         database_path=configured_database_path,
-        default_streaming=get_env_bool("API_DEFAULT_STREAMING", True),
         store_conversations=get_env_bool("API_STORE_CONVERSATIONS", True),
         store_debug=get_env_bool("API_STORE_DEBUG", False),
     )
 
 
 async def get_repository() -> AppRepository:
-    return AppRepository(get_api_settings().database_path)
+    return _repository_for_path(str(get_api_settings().database_path.resolve()))
 
 
 async def get_answer_generator() -> AnswerGenerator:
@@ -64,8 +64,13 @@ async def get_answer_stream_generator() -> AnswerStreamGenerator:
     return _stream_answer_from_request
 
 
-async def get_health_checker() -> HealthStatus:
+def get_health_checker() -> HealthStatus:
     return _check_health()
+
+
+@lru_cache(maxsize=8)
+def _repository_for_path(database_path: str) -> AppRepository:
+    return AppRepository(Path(database_path))
 
 
 def _generate_answer_from_request(request: AskRequest) -> dict[str, Any]:
@@ -102,6 +107,7 @@ def _answer_options_from_request(request: AskRequest) -> AnswerOptions:
         concise_answers=request.concise,
         max_procedure_steps=get_env_int("RAG_MAX_PROCEDURE_STEPS", 7),
         conversation_context=tuple(getattr(request, "_conversation_context", [])),
+        dialogue_context=dict(getattr(request, "_dialogue_context", {})),
     )
     return options
 
@@ -122,11 +128,12 @@ def _search_filters_from_request(request: AskRequest) -> SearchFilters:
 
 def _check_health() -> dict[str, str]:
     settings = get_api_settings()
-    repository = AppRepository(settings.database_path)
+    repository = _repository_for_path(str(settings.database_path.resolve()))
     database_status = "ok" if repository.healthcheck() else "error"
     qdrant_status = _check_qdrant_status()
     status = "ok" if database_status == "ok" and qdrant_status == "ok" else "degraded"
     return {
+        "version": PROJECT_VERSION,
         "status": status,
         "qdrant": qdrant_status,
         "database": database_status,

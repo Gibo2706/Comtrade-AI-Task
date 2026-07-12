@@ -96,6 +96,7 @@ def run_hybrid_search_with_diagnostics(
             timing=timing,
             query_embedding_cache=dict(vector_run.diagnostics.query_embedding_cache),
             metadata={
+                **dict(lexical_run.diagnostics.metadata),
                 "retrieval_mode": "hybrid",
                 "vector_candidate_count": len(vector_run.results),
                 "lexical_candidate_count": len(lexical_run.results),

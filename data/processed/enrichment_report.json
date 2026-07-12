@@ -1,5 +1,5 @@
 {
-  "backup_path": "/home/bogdan-hsc/Comtrade-AI-Task/data/processed/chunks.backup_before_subtopic_enrichment.jsonl",
+  "backup_path": "data/processed/chunks.backup_before_subtopic_enrichment.jsonl",
   "changed_chunks_count": 0,
   "chunk_type_distribution": {
     "contact_information": 13,

@@ -61,13 +61,16 @@ def post_rank_results(
     if not candidates:
         return []
 
-    top_vector_score = max(result.score for result in candidates)
+    # `SearchResult.score` is the base-stage score: vector similarity in vector
+    # mode, normalized BM25 ranking score in lexical mode, or normalized RRF in
+    # hybrid mode. It must not be described as a vector similarity here.
+    top_retrieval_score = max(result.score for result in candidates)
     adjusted = [
         _score_result(
             query=query,
             intent=intent,
             result=result,
-            top_vector_score=top_vector_score,
+            top_retrieval_score=top_retrieval_score,
         )
         for result in candidates
     ]
@@ -103,13 +106,13 @@ def _score_result(
     query: str,
     intent: QueryIntent,
     result: SearchResult,
-    top_vector_score: float,
+    top_retrieval_score: float,
 ) -> SearchResult:
     payload = result.payload
     adjusted_score = result.score
     reasons: list[str] = []
     adjustments: dict[str, float] = {}
-    in_strong_boost_window = result.score >= top_vector_score - STRONG_BOOST_SCORE_WINDOW
+    in_strong_boost_window = result.score >= top_retrieval_score - STRONG_BOOST_SCORE_WINDOW
 
     _add_intent_reasons(intent, reasons)
 

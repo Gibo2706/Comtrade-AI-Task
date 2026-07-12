@@ -8,6 +8,7 @@ AskRunStatus = Literal["success", "refused", "error"]
 FeedbackRating = Literal["up", "down", "neutral"]
 RequestType = Literal["software", "access", "security_incident", "hardware", "general_it"]
 RequestPriority = Literal["low", "normal", "high", "urgent"]
+DialogueStateAction = Literal["preserve", "upsert", "delete"]
 
 
 @dataclass(frozen=True)
@@ -132,6 +133,47 @@ class ConversationMessageRecord:
     citations: list[dict[str, Any]]
     timing: dict[str, Any]
     created_at: str
+
+
+@dataclass(frozen=True)
+class ConversationDialogueStateRecord:
+    conversation_id: str
+    state: dict[str, Any]
+    revision: int
+    created_at: str
+    updated_at: str
+
+
+@dataclass(frozen=True)
+class DialogueStateTransition:
+    action: DialogueStateAction = "preserve"
+    state: dict[str, Any] | None = None
+    expected_revision: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.action not in {"preserve", "upsert", "delete"}:
+            raise ValueError(f"Unsupported dialogue-state action: {self.action!r}")
+        if self.action == "upsert" and self.state is None:
+            raise ValueError("upsert dialogue-state transition requires state")
+        if self.action != "upsert" and self.state is not None:
+            raise ValueError("only upsert dialogue-state transitions may include state")
+        if self.expected_revision is not None:
+            if isinstance(self.expected_revision, bool) or not isinstance(
+                self.expected_revision, int
+            ):
+                raise TypeError("expected_revision must be an integer")
+            if self.expected_revision < 0:
+                raise ValueError("expected_revision cannot be negative")
+        if self.action == "preserve" and self.expected_revision is not None:
+            raise ValueError("preserve dialogue-state transition cannot use expected_revision")
+
+
+@dataclass(frozen=True)
+class FinalizedConversationTurn:
+    ask_run: AskRunRecord
+    user_message: ConversationMessageRecord
+    assistant_message: ConversationMessageRecord
+    dialogue_state: ConversationDialogueStateRecord | None
 
 
 @dataclass(frozen=True)

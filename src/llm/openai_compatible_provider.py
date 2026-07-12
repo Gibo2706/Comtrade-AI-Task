@@ -216,6 +216,7 @@ class OpenAICompatibleProvider:
         include_temperature = not _uses_default_temperature_only(self._model_name)
         include_stream_options = self._stream_include_usage
         last_error: Exception | None = None
+        emitted_output = False
 
         for attempt in range(1, self._max_retries + 1):
             tried_compatibility_adjustments: set[str] = set()
@@ -230,12 +231,19 @@ class OpenAICompatibleProvider:
                         stream=True,
                         include_stream_options=include_stream_options,
                     )
-                    yield from _stream_deltas_from_chat_completion(
-                        stream,
-                        fallback_model=self._model_name,
-                    )
+                    for delta in _stream_deltas_from_chat_completion(
+                        stream, fallback_model=self._model_name
+                    ):
+                        if delta.text:
+                            emitted_output = True
+                        yield delta
                     return
                 except Exception as exc:
+                    if emitted_output:
+                        raise OpenAICompatibleProviderError(
+                            "OpenAI-compatible stream failed after output began; "
+                            "the request was not retried to avoid duplicate text."
+                        ) from exc
                     if (
                         _is_unsupported_max_tokens_error(exc)
                         and "max_completion_tokens" not in tried_compatibility_adjustments

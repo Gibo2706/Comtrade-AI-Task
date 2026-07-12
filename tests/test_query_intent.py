@@ -63,3 +63,17 @@ def test_general_phishing_definition_does_not_prefer_internal() -> None:
     assert intent.prefer_internal is False
     assert intent.is_procedural is False
     assert "phishing" in intent.detected_topics
+
+
+def test_incident_signals_take_precedence_over_software_and_access_words() -> None:
+    queries = (
+        "I tried to install malware on my laptop.",
+        "I need access because my credentials were stolen.",
+    )
+
+    for query in queries:
+        intent = classify_query(query)
+
+        assert intent.query_type == "security_incident"
+        assert intent.is_incident_or_security_action is True
+        assert "security_escalation" in intent.detected_topics

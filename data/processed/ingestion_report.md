@@ -49,6 +49,6 @@
 - 0 chunks are missing required metadata.
 - Pages with no extractable text are listed in the JSON report by document.
 
-## Next Recommended Step
+## Release Check
 
-Review `sample_chunks.md` manually, then proceed in a later phase with embedding and retrieval design once chunk quality is accepted.
+Review `sample_chunks.md` after any ingestion change. Fail release verification if a document fails, required metadata is missing, or citation page ranges are invalid; then rebuild the downstream indexes intentionally.

@@ -32,6 +32,7 @@ GENERAL_REFERENCE_PATTERNS = (
 SECURITY_INCIDENT_PATTERNS = (
     "clicked link",
     "suspicious link",
+    "suspicious site",
     "malware",
     "ransomware",
     "lost laptop",
@@ -62,21 +63,20 @@ ACCESS_REQUEST_PATTERNS = (
     "privileged access",
     "production access",
     "repository access",
-    "role",
     "permission",
-    "approve",
-    "approval",
-    "approves",
 )
 
 SOFTWARE_REQUEST_PATTERNS = (
     "software",
-    "application",
-    "app",
-    "license",
+    "software application",
+    "software license",
+    "application license",
     "non-standard software",
     "approved software",
-    "install",
+    "install software",
+    "install application",
+    "software installation",
+    "application installation",
 )
 
 SLA_PATTERNS = (
@@ -98,12 +98,32 @@ def classify_query(query: str) -> QueryIntent:
         ("request", "approve", "approval", "approves", "who approves", "i need"),
     )
 
-    if _contains_any(normalized, ("phishing", "clicked link", "suspicious link")):
+    if _contains_any(
+        normalized,
+        ("phishing", "clicked link", "suspicious link", "suspicious site"),
+    ):
         detected_topics.add("phishing")
     if _contains_any(normalized, ("mfa", "authenticator", "authentication")):
         detected_topics.add("mfa_authentication")
     if _contains_any(normalized, ("confidential", "classified", "classification")):
         detected_topics.add("data_classification")
+
+    # Explicit incident signals take precedence over request vocabulary in mixed
+    # queries so safety-critical escalation is not routed as routine access or
+    # software fulfillment.
+    is_security_incident = _is_security_incident_query(normalized, is_procedural)
+    if is_security_incident:
+        detected_topics.add("security_escalation")
+        if "mfa_authentication" in detected_topics:
+            detected_topics.add("it_service_catalog")
+        return QueryIntent(
+            query_type="security_incident",
+            detected_topics=_ordered_topics(detected_topics),
+            prefer_internal=True,
+            is_procedural=True,
+            is_request_or_approval=is_request_or_approval,
+            is_incident_or_security_action=True,
+        )
 
     if _is_sla_query(normalized):
         detected_topics.update({"it_service_catalog", "service_desk_sla"})
@@ -136,20 +156,6 @@ def classify_query(query: str) -> QueryIntent:
             is_procedural=True,
             is_request_or_approval=True,
             is_incident_or_security_action=False,
-        )
-
-    is_security_incident = _is_security_incident_query(normalized, is_procedural)
-    if is_security_incident:
-        detected_topics.add("security_escalation")
-        if "mfa_authentication" in detected_topics:
-            detected_topics.add("it_service_catalog")
-        return QueryIntent(
-            query_type="security_incident",
-            detected_topics=_ordered_topics(detected_topics),
-            prefer_internal=True,
-            is_procedural=True,
-            is_request_or_approval=is_request_or_approval,
-            is_incident_or_security_action=True,
         )
 
     if is_procedural:

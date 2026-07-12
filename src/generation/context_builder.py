@@ -331,8 +331,10 @@ def _best_internal_core_candidates(
     internal_candidates.sort(
         key=lambda candidate: (
             _internal_core_relevance(intent, candidate),
-            candidate.adjusted_score if candidate.adjusted_score is not None else candidate.vector_score,
-            candidate.vector_score,
+            candidate.adjusted_score
+            if candidate.adjusted_score is not None
+            else candidate.retrieval_score,
+            candidate.retrieval_score,
             -candidate.rank,
         ),
         reverse=True,
@@ -365,10 +367,10 @@ def _best_candidate(
         adjusted_score = (
             candidate.adjusted_score
             if candidate.adjusted_score is not None
-            else candidate.vector_score
+            else candidate.retrieval_score
         )
         relevance = float(extra_score(candidate)) if extra_score else 0.0
-        return (relevance, adjusted_score, candidate.vector_score)
+        return (relevance, adjusted_score, candidate.retrieval_score)
 
     return max(candidates, key=sort_key)
 
@@ -507,7 +509,8 @@ def _exclude(
             doc_id=str(payload.get("doc_id") or ""),
             reason=reason,
             rank=result.rank,
-            vector_score=result.score,
+            retrieval_score=result.score,
+            vector_score=result.vector_score,
             adjusted_score=result.adjusted_score,
         )
     )
@@ -527,6 +530,7 @@ def _exclude_candidate(
             doc_id=candidate.doc_id,
             reason=reason,
             rank=candidate.rank,
+            retrieval_score=candidate.retrieval_score,
             vector_score=candidate.vector_score,
             adjusted_score=candidate.adjusted_score,
         )

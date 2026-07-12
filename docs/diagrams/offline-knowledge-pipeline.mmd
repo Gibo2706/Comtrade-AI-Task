@@ -1,0 +1,48 @@
+flowchart LR
+    subgraph INPUT["Curated source boundary"]
+        PUB["10 public PDFs"]
+        SYN["4 synthetic internal PDFs"]
+        MAN["Manifest with provenance and metadata"]
+    end
+
+    subgraph PREP["Offline preparation process"]
+        VALIDATE{"Manifest and PDF validation"}
+        EXTRACT["PyMuPDF page text extraction"]
+        CLEAN["Text cleaning and section detection"]
+        CHUNK["Soft chunk targets: 1800 min, 3500 max, 400 overlap"]
+        META["Page provenance, metadata, and content hash"]
+        ENRICH["Deterministic subtopic, type, and priority enrichment"]
+        CHECK{"Identity and output validation"}
+    end
+
+    subgraph ARTIFACTS["Repository artifacts"]
+        JSONL["chunks.jsonl: 279 chunks from 333 pages"]
+        REPORTS["Ingestion and enrichment reports"]
+        SAMPLE["Human-review sample chunks"]
+    end
+
+    subgraph INDEXING["Optional external indexing boundary"]
+        EMBED["OpenAI embeddings API"]
+        QDRANT["Qdrant cosine collection"]
+        INDEXREPORT["Indexing report"]
+    end
+
+    FAIL["Stop or record incomplete corpus"]
+
+    PUB --> VALIDATE
+    SYN --> VALIDATE
+    MAN --> VALIDATE
+    VALIDATE -->|valid| EXTRACT
+    VALIDATE -->|invalid| FAIL
+    EXTRACT --> CLEAN
+    CLEAN --> CHUNK
+    CHUNK --> META
+    META --> ENRICH
+    ENRICH --> CHECK
+    CHECK -->|valid| JSONL
+    CHECK -->|invalid| FAIL
+    JSONL --> REPORTS
+    JSONL --> SAMPLE
+    JSONL --> EMBED
+    EMBED --> QDRANT
+    QDRANT --> INDEXREPORT

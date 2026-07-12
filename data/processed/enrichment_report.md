@@ -12,7 +12,7 @@
 | changed_chunks_count | 0 |
 | unchanged_chunks_count | 279 |
 
-- backup_path: `/home/bogdan-hsc/Comtrade-AI-Task/data/processed/chunks.backup_before_subtopic_enrichment.jsonl`
+- backup_path: `data/processed/chunks.backup_before_subtopic_enrichment.jsonl`
 - generated_at: `2026-07-08T15:06:46Z`
 
 ## Top Subtopics

@@ -35,7 +35,7 @@ def test_streaming_answer_service_uses_stream_complete_not_generate() -> None:
     assert final_event.result["answer"] == "Follow these steps. [1]"
 
 
-def test_streaming_answer_service_final_citations_are_pruned() -> None:
+def test_streaming_answer_service_exposes_only_final_pruned_citations() -> None:
     provider = FakeStreamingProvider()
     events = list(
         stream_answer_result(
@@ -50,10 +50,9 @@ def test_streaming_answer_service_final_citations_are_pruned() -> None:
         )
     )
 
-    preliminary_sources = next(event for event in events if event.event == "sources")
     final_event = next(event for event in events if event.event == "answer_final")
 
-    assert [citation["citation_id"] for citation in preliminary_sources.data["citations"]] == [1, 2]
+    assert not [event for event in events if event.event == "sources"]
     assert [citation["citation_id"] for citation in final_event.data["citations"]] == [1]
     assert final_event.data["used_citation_ids"] == [1]
 

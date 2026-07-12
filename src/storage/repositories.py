@@ -14,13 +14,23 @@ from src.storage.models import (
     BusinessRequestCreate,
     BusinessRequestRecord,
     ConversationCreate,
+    ConversationDialogueStateRecord,
     ConversationMessageCreate,
     ConversationMessageRecord,
     ConversationRecord,
+    DialogueStateTransition,
     FeedbackCreate,
     FeedbackRecord,
+    FinalizedConversationTurn,
     StorageStats,
 )
+
+
+MAX_DIALOGUE_STATE_JSON_BYTES = 64 * 1024
+
+
+class DialogueStateConflictError(RuntimeError):
+    """Raised when a dialogue-state compare-and-swap precondition fails."""
 
 
 class AppRepository:
@@ -38,54 +48,12 @@ class AppRepository:
         ask_run_id = _new_id()
         created_at = _utc_now()
         with self._connect() as connection:
-            connection.execute(
-                """
-                INSERT INTO ask_runs (
-                    id,
-                    question,
-                    answer,
-                    status,
-                    guardrail_refused,
-                    guardrail_reason,
-                    query_intent_json,
-                    citations_json,
-                    used_citation_ids_json,
-                    retrieval_json,
-                    timing_json,
-                    llm_provider,
-                    llm_model,
-                    prompt_tokens,
-                    completion_tokens,
-                    total_tokens,
-                    error_message,
-                    created_at
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    ask_run_id,
-                    ask_run.question,
-                    ask_run.answer,
-                    ask_run.status,
-                    int(ask_run.guardrail_refused),
-                    ask_run.guardrail_reason,
-                    _json_or_none(ask_run.query_intent),
-                    _json_or_none(ask_run.citations),
-                    _json_or_none(ask_run.used_citation_ids),
-                    _json_or_none(ask_run.retrieval),
-                    _json_or_none(ask_run.timing),
-                    ask_run.llm_provider,
-                    ask_run.llm_model,
-                    ask_run.prompt_tokens,
-                    ask_run.completion_tokens,
-                    ask_run.total_tokens,
-                    ask_run.error_message,
-                    created_at,
-                ),
+            record = _insert_ask_run(
+                connection,
+                ask_run=ask_run,
+                ask_run_id=ask_run_id,
+                created_at=created_at,
             )
-        record = self.get_ask_run(ask_run_id)
-        if record is None:
-            raise RuntimeError("Stored ask run could not be read back")
         return record
 
     def update_ask_run(self, ask_run_id: str, **values: Any) -> AskRunRecord:
@@ -280,6 +248,46 @@ class AppRepository:
             ).fetchone()
         return _conversation_from_row(row) if row else None
 
+    def get_conversation_dialogue_state(
+        self,
+        conversation_id: str,
+    ) -> ConversationDialogueStateRecord | None:
+        with self._connect() as connection:
+            return _get_conversation_dialogue_state(connection, conversation_id)
+
+    def set_conversation_dialogue_state(
+        self,
+        conversation_id: str,
+        state: dict[str, Any],
+        *,
+        expected_revision: int | None = None,
+    ) -> ConversationDialogueStateRecord:
+        _validate_expected_revision(expected_revision)
+        with self._connect() as connection:
+            _require_conversation(connection, conversation_id)
+            return _upsert_conversation_dialogue_state(
+                connection,
+                conversation_id=conversation_id,
+                state=state,
+                expected_revision=expected_revision,
+                now=_utc_now(),
+            )
+
+    def delete_conversation_dialogue_state(
+        self,
+        conversation_id: str,
+        *,
+        expected_revision: int | None = None,
+    ) -> bool:
+        _validate_expected_revision(expected_revision)
+        with self._connect() as connection:
+            _require_conversation(connection, conversation_id)
+            return _delete_conversation_dialogue_state(
+                connection,
+                conversation_id=conversation_id,
+                expected_revision=expected_revision,
+            )
+
     def delete_conversation(self, conversation_id: str) -> bool:
         with self._connect() as connection:
             cursor = connection.execute(
@@ -295,40 +303,84 @@ class AppRepository:
         message_id = _new_id()
         now = _utc_now()
         with self._connect() as connection:
-            connection.execute(
-                """
-                INSERT INTO conversation_messages (
-                    id,
-                    conversation_id,
-                    role,
-                    content,
-                    ask_run_id,
-                    citations_json,
-                    timing_json,
-                    created_at
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    message_id,
-                    message.conversation_id,
-                    message.role,
-                    message.content,
-                    message.ask_run_id,
-                    _json_or_none(message.citations),
-                    _json_or_none(message.timing),
-                    now,
-                ),
+            record = _insert_conversation_message(
+                connection,
+                message=message,
+                message_id=message_id,
+                created_at=now,
             )
             connection.execute(
                 "UPDATE conversations SET updated_at = ? WHERE id = ?",
                 (now, message.conversation_id),
             )
-            row = connection.execute(
-                "SELECT * FROM conversation_messages WHERE id = ?",
-                (message_id,),
-            ).fetchone()
-        return _conversation_message_from_row(row)
+        return record
+
+    def finalize_conversation_turn(
+        self,
+        conversation_id: str,
+        ask_run: AskRunCreate,
+        original_user_message: str,
+        final_assistant_message: str,
+        state_transition: DialogueStateTransition | None = None,
+    ) -> FinalizedConversationTurn:
+        _validate_finalized_turn(
+            ask_run=ask_run,
+            original_user_message=original_user_message,
+            final_assistant_message=final_assistant_message,
+        )
+        transition = state_transition or DialogueStateTransition()
+        now = _utc_now()
+        ask_run_id = _new_id()
+
+        with self._connect() as connection:
+            _require_conversation(connection, conversation_id)
+            ask_run_record = _insert_ask_run(
+                connection,
+                ask_run=ask_run,
+                ask_run_id=ask_run_id,
+                created_at=now,
+            )
+            user_message = _insert_conversation_message(
+                connection,
+                message=ConversationMessageCreate(
+                    conversation_id=conversation_id,
+                    role="user",
+                    content=original_user_message,
+                    ask_run_id=ask_run_id,
+                ),
+                message_id=_new_id(),
+                created_at=now,
+            )
+            assistant_message = _insert_conversation_message(
+                connection,
+                message=ConversationMessageCreate(
+                    conversation_id=conversation_id,
+                    role="assistant",
+                    content=final_assistant_message,
+                    ask_run_id=ask_run_id,
+                    citations=list(ask_run.citations),
+                    timing=dict(ask_run.timing),
+                ),
+                message_id=_new_id(),
+                created_at=now,
+            )
+            dialogue_state = _apply_dialogue_state_transition(
+                connection,
+                conversation_id=conversation_id,
+                transition=transition,
+                now=now,
+            )
+            connection.execute(
+                "UPDATE conversations SET updated_at = ? WHERE id = ?",
+                (now, conversation_id),
+            )
+
+        return FinalizedConversationTurn(
+            ask_run=ask_run_record,
+            user_message=user_message,
+            assistant_message=assistant_message,
+            dialogue_state=dialogue_state,
+        )
 
     def list_conversation_messages(
         self,
@@ -339,7 +391,7 @@ class AppRepository:
             SELECT *
             FROM conversation_messages
             WHERE conversation_id = ?
-            ORDER BY created_at ASC
+            ORDER BY created_at ASC, rowid ASC
         """
         parameters: list[Any] = [conversation_id]
         if limit is not None:
@@ -360,7 +412,7 @@ class AppRepository:
                 SELECT *
                 FROM conversation_messages
                 WHERE conversation_id = ?
-                ORDER BY created_at DESC
+                ORDER BY created_at DESC, rowid DESC
                 LIMIT ?
                 """,
                 (conversation_id, max(1, int(limit))),
@@ -406,6 +458,361 @@ class AppRepository:
 
     def _connect(self) -> sqlite3.Connection:
         return sqlite_store.connect(self.database_path)
+
+
+def _insert_ask_run(
+    connection: sqlite3.Connection,
+    *,
+    ask_run: AskRunCreate,
+    ask_run_id: str,
+    created_at: str,
+) -> AskRunRecord:
+    connection.execute(
+        """
+        INSERT INTO ask_runs (
+            id,
+            question,
+            answer,
+            status,
+            guardrail_refused,
+            guardrail_reason,
+            query_intent_json,
+            citations_json,
+            used_citation_ids_json,
+            retrieval_json,
+            timing_json,
+            llm_provider,
+            llm_model,
+            prompt_tokens,
+            completion_tokens,
+            total_tokens,
+            error_message,
+            created_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            ask_run_id,
+            ask_run.question,
+            ask_run.answer,
+            ask_run.status,
+            int(ask_run.guardrail_refused),
+            ask_run.guardrail_reason,
+            _json_or_none(ask_run.query_intent),
+            _json_or_none(ask_run.citations),
+            _json_or_none(ask_run.used_citation_ids),
+            _json_or_none(ask_run.retrieval),
+            _json_or_none(ask_run.timing),
+            ask_run.llm_provider,
+            ask_run.llm_model,
+            ask_run.prompt_tokens,
+            ask_run.completion_tokens,
+            ask_run.total_tokens,
+            ask_run.error_message,
+            created_at,
+        ),
+    )
+    row = connection.execute(
+        "SELECT * FROM ask_runs WHERE id = ?",
+        (ask_run_id,),
+    ).fetchone()
+    if row is None:
+        raise RuntimeError("Stored ask run could not be read back")
+    return _ask_run_from_row(row)
+
+
+def _insert_conversation_message(
+    connection: sqlite3.Connection,
+    *,
+    message: ConversationMessageCreate,
+    message_id: str,
+    created_at: str,
+) -> ConversationMessageRecord:
+    connection.execute(
+        """
+        INSERT INTO conversation_messages (
+            id,
+            conversation_id,
+            role,
+            content,
+            ask_run_id,
+            citations_json,
+            timing_json,
+            created_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            message_id,
+            message.conversation_id,
+            message.role,
+            message.content,
+            message.ask_run_id,
+            _json_or_none(message.citations),
+            _json_or_none(message.timing),
+            created_at,
+        ),
+    )
+    row = connection.execute(
+        "SELECT * FROM conversation_messages WHERE id = ?",
+        (message_id,),
+    ).fetchone()
+    if row is None:
+        raise RuntimeError("Stored conversation message could not be read back")
+    return _conversation_message_from_row(row)
+
+
+def _get_conversation_dialogue_state(
+    connection: sqlite3.Connection,
+    conversation_id: str,
+) -> ConversationDialogueStateRecord | None:
+    row = connection.execute(
+        "SELECT * FROM conversation_dialogue_states WHERE conversation_id = ?",
+        (conversation_id,),
+    ).fetchone()
+    return _conversation_dialogue_state_from_row(row) if row else None
+
+
+def _upsert_conversation_dialogue_state(
+    connection: sqlite3.Connection,
+    *,
+    conversation_id: str,
+    state: dict[str, Any],
+    expected_revision: int | None,
+    now: str,
+) -> ConversationDialogueStateRecord:
+    current = _get_conversation_dialogue_state(connection, conversation_id)
+    target_revision = _target_dialogue_state_revision(
+        current=current,
+        expected_revision=expected_revision,
+    )
+    normalized_state, state_json = _canonical_dialogue_state(
+        state,
+        target_revision=target_revision,
+    )
+    if expected_revision is None:
+        connection.execute(
+            """
+            INSERT INTO conversation_dialogue_states (
+                conversation_id,
+                state_json,
+                revision,
+                created_at,
+                updated_at
+            )
+            VALUES (?, ?, 1, ?, ?)
+            ON CONFLICT(conversation_id) DO UPDATE SET
+                state_json = excluded.state_json,
+                revision = conversation_dialogue_states.revision + 1,
+                updated_at = excluded.updated_at
+            """,
+            (conversation_id, state_json, now, now),
+        )
+    elif expected_revision == 0:
+        try:
+            connection.execute(
+                """
+                INSERT INTO conversation_dialogue_states (
+                    conversation_id,
+                    state_json,
+                    revision,
+                    created_at,
+                    updated_at
+                )
+                VALUES (?, ?, 1, ?, ?)
+                """,
+                (conversation_id, state_json, now, now),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise DialogueStateConflictError(
+                "Dialogue state already exists; expected revision 0"
+            ) from exc
+    else:
+        cursor = connection.execute(
+            """
+            UPDATE conversation_dialogue_states
+            SET state_json = ?, revision = revision + 1, updated_at = ?
+            WHERE conversation_id = ? AND revision = ?
+            """,
+            (state_json, now, conversation_id, expected_revision),
+        )
+        if cursor.rowcount != 1:
+            raise DialogueStateConflictError(
+                f"Dialogue state revision conflict; expected {expected_revision}"
+            )
+
+    record = _get_conversation_dialogue_state(connection, conversation_id)
+    if record is None:
+        raise RuntimeError("Stored dialogue state could not be read back")
+    if record.revision != target_revision or record.state != normalized_state:
+        raise RuntimeError("Stored dialogue state did not round-trip correctly")
+    return record
+
+
+def _delete_conversation_dialogue_state(
+    connection: sqlite3.Connection,
+    *,
+    conversation_id: str,
+    expected_revision: int | None,
+) -> bool:
+    if expected_revision == 0:
+        if _get_conversation_dialogue_state(connection, conversation_id) is None:
+            return False
+        raise DialogueStateConflictError(
+            "Dialogue state exists; expected revision 0"
+        )
+
+    if expected_revision is None:
+        cursor = connection.execute(
+            "DELETE FROM conversation_dialogue_states WHERE conversation_id = ?",
+            (conversation_id,),
+        )
+    else:
+        cursor = connection.execute(
+            """
+            DELETE FROM conversation_dialogue_states
+            WHERE conversation_id = ? AND revision = ?
+            """,
+            (conversation_id, expected_revision),
+        )
+        if cursor.rowcount != 1:
+            raise DialogueStateConflictError(
+                f"Dialogue state revision conflict; expected {expected_revision}"
+            )
+    return cursor.rowcount == 1
+
+
+def _apply_dialogue_state_transition(
+    connection: sqlite3.Connection,
+    *,
+    conversation_id: str,
+    transition: DialogueStateTransition,
+    now: str,
+) -> ConversationDialogueStateRecord | None:
+    _validate_expected_revision(transition.expected_revision)
+    if transition.action == "preserve":
+        return _get_conversation_dialogue_state(connection, conversation_id)
+    if transition.action == "delete":
+        _delete_conversation_dialogue_state(
+            connection,
+            conversation_id=conversation_id,
+            expected_revision=transition.expected_revision,
+        )
+        return None
+    if transition.action == "upsert" and transition.state is not None:
+        return _upsert_conversation_dialogue_state(
+            connection,
+            conversation_id=conversation_id,
+            state=transition.state,
+            expected_revision=transition.expected_revision,
+            now=now,
+        )
+    raise ValueError(f"Unsupported dialogue-state transition: {transition.action!r}")
+
+
+def _require_conversation(
+    connection: sqlite3.Connection,
+    conversation_id: str,
+) -> None:
+    if not conversation_id.strip():
+        raise ValueError("conversation_id cannot be blank")
+    row = connection.execute(
+        "SELECT 1 FROM conversations WHERE id = ?",
+        (conversation_id,),
+    ).fetchone()
+    if row is None:
+        raise KeyError(f"Unknown conversation_id: {conversation_id}")
+
+
+def _validate_finalized_turn(
+    *,
+    ask_run: AskRunCreate,
+    original_user_message: str,
+    final_assistant_message: str,
+) -> None:
+    if ask_run.status not in {"success", "refused"}:
+        raise ValueError("Only completed success or refusal runs can finalize a turn")
+    if original_user_message != ask_run.question:
+        raise ValueError("Original user message must match the ask-run question")
+    if not original_user_message.strip():
+        raise ValueError("Original user message cannot be blank")
+    if final_assistant_message != ask_run.answer:
+        raise ValueError("Final assistant message must match the ask-run answer")
+    if not final_assistant_message.strip():
+        raise ValueError("Final assistant message cannot be blank")
+
+
+def _validate_expected_revision(expected_revision: int | None) -> None:
+    if expected_revision is None:
+        return
+    if isinstance(expected_revision, bool) or not isinstance(expected_revision, int):
+        raise TypeError("expected_revision must be an integer")
+    if expected_revision < 0:
+        raise ValueError("expected_revision cannot be negative")
+
+
+def _target_dialogue_state_revision(
+    *,
+    current: ConversationDialogueStateRecord | None,
+    expected_revision: int | None,
+) -> int:
+    if expected_revision is None:
+        return current.revision + 1 if current is not None else 1
+    return expected_revision + 1 if expected_revision > 0 else 1
+
+
+def _canonical_dialogue_state(
+    state: dict[str, Any],
+    *,
+    target_revision: int,
+) -> tuple[dict[str, Any], str]:
+    if not isinstance(state, dict) or not state:
+        raise ValueError("Dialogue state must be a non-empty JSON object")
+    incoming_revision = state.get("revision")
+    if incoming_revision is not None and (
+        isinstance(incoming_revision, bool)
+        or not isinstance(incoming_revision, int)
+        or incoming_revision != target_revision
+    ):
+        raise ValueError(
+            f"Dialogue state revision must equal target revision {target_revision}"
+        )
+    normalized_input = {**state, "revision": target_revision}
+    _validate_json_value(normalized_input, depth=0)
+    try:
+        serialized = json.dumps(
+            normalized_input,
+            allow_nan=False,
+            ensure_ascii=False,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+        normalized = json.loads(serialized)
+    except (TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise ValueError("Dialogue state must contain only valid JSON values") from exc
+    if len(serialized.encode("utf-8")) > MAX_DIALOGUE_STATE_JSON_BYTES:
+        raise ValueError("Dialogue state exceeds the storage size limit")
+    if not isinstance(normalized, dict):
+        raise ValueError("Dialogue state must be a JSON object")
+    return normalized, serialized
+
+
+def _validate_json_value(value: Any, *, depth: int) -> None:
+    if depth > 8:
+        raise ValueError("Dialogue state exceeds the nesting limit")
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return
+    if isinstance(value, dict):
+        for key, nested_value in value.items():
+            if not isinstance(key, str) or not key or len(key) > 128:
+                raise ValueError("Dialogue state keys must be non-empty strings")
+            _validate_json_value(nested_value, depth=depth + 1)
+        return
+    if isinstance(value, (list, tuple)):
+        for nested_value in value:
+            _validate_json_value(nested_value, depth=depth + 1)
+        return
+    raise ValueError("Dialogue state must contain only valid JSON values")
 
 
 def _ask_run_from_row(row: sqlite3.Row) -> AskRunRecord:
@@ -463,6 +870,24 @@ def _conversation_from_row(row: sqlite3.Row) -> ConversationRecord:
     return ConversationRecord(
         id=row["id"],
         title=row["title"],
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+    )
+
+
+def _conversation_dialogue_state_from_row(
+    row: sqlite3.Row,
+) -> ConversationDialogueStateRecord:
+    state = _json_loads(row["state_json"], None)
+    if not isinstance(state, dict) or not state:
+        raise RuntimeError("Stored dialogue state is invalid")
+    revision = int(row["revision"])
+    if state.get("revision") != revision:
+        raise RuntimeError("Stored dialogue state revision is inconsistent")
+    return ConversationDialogueStateRecord(
+        conversation_id=row["conversation_id"],
+        state=state,
+        revision=revision,
         created_at=row["created_at"],
         updated_at=row["updated_at"],
     )

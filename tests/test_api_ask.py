@@ -1,5 +1,6 @@
-from api_helpers import fake_answer_result, override_answer_generator
 import pytest
+
+from api_helpers import fake_answer_result, override_answer_generator
 
 
 @pytest.mark.anyio
@@ -84,3 +85,22 @@ async def test_ask_validation_rejects_blank_question(api_client_context) -> None
     response = await client.post("/ask", json={"question": "   "})
 
     assert response.status_code == 400
+
+
+@pytest.mark.anyio
+async def test_generation_value_error_is_sanitized_as_server_error(
+    api_client_context,
+) -> None:
+    client, repository, app = api_client_context
+
+    def fail_generation(_request):
+        raise ValueError("invalid data at /home/private/chunks.jsonl")
+
+    override_answer_generator(app, fail_generation)
+
+    response = await client.post("/ask", json={"question": "What should I do?"})
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == "Answer generation failed."
+    assert "/home/private" not in response.text
+    assert repository.list_recent_ask_runs(limit=1)[0].status == "error"

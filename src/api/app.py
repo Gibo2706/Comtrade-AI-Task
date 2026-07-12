@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -14,16 +17,24 @@ from src.api.routes.sources import router as sources_router
 from src.api.routes.stats import router as stats_router
 from src.config import load_environment
 from src.storage.sqlite import initialize_database
+from src.version import PROJECT_VERSION
+
+
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    settings = get_api_settings()
+    initialize_database(settings.database_path)
+    yield
 
 
 def create_app() -> FastAPI:
     load_environment()
     settings = get_api_settings()
-    initialize_database(settings.database_path)
 
     app = FastAPI(
         title="Comtrade Enterprise Knowledge Assistant API",
-        version="0.4.0",
+        version=PROJECT_VERSION,
+        lifespan=_lifespan,
     )
     app.add_middleware(
         CORSMiddleware,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import MutableMapping
 from typing import Any
 
@@ -11,7 +12,7 @@ def ensure_state(state: MutableMapping[str, Any]) -> None:
     state.setdefault("messages", [])
     state.setdefault("latest_ask_run_id", None)
     state.setdefault("conversation_id", None)
-    state.setdefault("api_base_url", DEFAULT_API_BASE_URL)
+    state.setdefault("api_base_url", _configured_api_base_url())
     state.setdefault("retrieval_mode", "hybrid")
     state.setdefault("filter_topic", "")
     state.setdefault("filter_confidentiality", "")
@@ -25,6 +26,11 @@ def ensure_state(state: MutableMapping[str, Any]) -> None:
     state.setdefault("max_context_chars", 7000)
     state.setdefault("submitted_feedback", set())
     state.setdefault("request_detail", None)
+
+
+def _configured_api_base_url() -> str:
+    configured = os.environ.get("API_BASE_URL", "").strip()
+    return configured or DEFAULT_API_BASE_URL
 
 
 def clear_chat(state: MutableMapping[str, Any]) -> None:
@@ -106,6 +112,8 @@ def apply_stream_event_to_assistant_message(
     elif event_name == "error":
         message["content"] = str(data.get("message") or "Answer generation failed.")
         message["status"] = "error"
+        message["citations"] = []
+        message["used_citation_ids"] = []
 
 
 def mark_feedback_submitted(state: MutableMapping[str, Any], ask_run_id: str) -> None:

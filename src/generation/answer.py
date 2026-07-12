@@ -356,7 +356,7 @@ def _format_debug(result: dict[str, Any]) -> str:
                 "nearest_chunk: "
                 f"{chunk['chunk_id']} title={chunk['title']} "
                 f"pages={chunk['pages']} "
-                f"vector_score={chunk['vector_score']:.4f} "
+                f"{_debug_retrieval_scores(chunk)} "
                 f"adjusted_score={_score(chunk['adjusted_score'])} "
                 f"reasons={chunk['ranking_reasons']}"
             )
@@ -365,7 +365,7 @@ def _format_debug(result: dict[str, Any]) -> str:
         lines.append(
             "selected_chunk: "
             f"[{chunk['citation_id']}] {chunk['chunk_id']} "
-            f"vector_score={chunk['vector_score']:.4f} "
+            f"{_debug_retrieval_scores(chunk)} "
             f"adjusted_score={_score(chunk['adjusted_score'])} "
             f"reasons={chunk['ranking_reasons']}"
         )
@@ -382,7 +382,7 @@ def _format_debug(result: dict[str, Any]) -> str:
         lines.append(
             "excluded_chunk: "
             f"{chunk['chunk_id']} reason={chunk['reason']} "
-            f"vector_score={chunk['vector_score']:.4f} "
+            f"{_debug_retrieval_scores(chunk)} "
             f"adjusted_score={_score(chunk['adjusted_score'])}"
         )
     return "\n".join(lines)
@@ -499,6 +499,14 @@ def _score(value: Any) -> str:
     if value is None:
         return "unknown"
     return f"{float(value):.4f}"
+
+
+def _debug_retrieval_scores(chunk: dict[str, Any]) -> str:
+    retrieval_score = chunk.get("retrieval_score", chunk.get("base_retrieval_score"))
+    return (
+        f"retrieval_score={_score(retrieval_score)} "
+        f"vector_similarity={_score(chunk.get('vector_score'))}"
+    )
 
 
 if __name__ == "__main__":

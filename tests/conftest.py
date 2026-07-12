@@ -39,6 +39,7 @@ async def api_client_context(
 
     async def health_override() -> dict[str, str]:
         return {
+            "version": "1.0.0",
             "status": "ok",
             "qdrant": "ok",
             "database": "ok",

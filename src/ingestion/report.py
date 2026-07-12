@@ -97,9 +97,14 @@ def render_markdown_report(report: dict[str, Any]) -> str:
             f"- {report['chunks_missing_required_metadata']} chunks are missing required metadata.",
             "- Pages with no extractable text are listed in the JSON report by document.",
             "",
-            "## Next Recommended Step",
+            "## Release Check",
             "",
-            "Review `sample_chunks.md` manually, then proceed in a later phase with embedding and retrieval design once chunk quality is accepted.",
+            (
+                "Review `sample_chunks.md` after any ingestion change. Fail release "
+                "verification if a document failed, required metadata is missing, "
+                "or citation page ranges are invalid; then rebuild downstream "
+                "indexes intentionally."
+            ),
             "",
         ]
     )

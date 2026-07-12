@@ -1,4 +1,9 @@
-from src.llm.openai_compatible_provider import OpenAICompatibleProvider
+import pytest
+
+from src.llm.openai_compatible_provider import (
+    OpenAICompatibleProvider,
+    OpenAICompatibleProviderError,
+)
 
 
 def test_openai_compatible_provider_stream_complete_yields_multiple_deltas() -> None:
@@ -53,6 +58,27 @@ def test_openai_compatible_provider_stream_retries_without_stream_options() -> N
     assert "stream_options" not in client.calls[1]
 
 
+def test_stream_failure_after_first_token_is_not_retried() -> None:
+    client = MidStreamFailingClient()
+    provider = OpenAICompatibleProvider(
+        api_key="test-key",
+        model_name="test-model",
+        client=client,
+        max_retries=3,
+        backoff_seconds=0,
+        stream_include_usage=False,
+    )
+    stream = provider.stream_complete(
+        messages=[{"role": "user", "content": "Hello"}],
+        max_tokens=25,
+    )
+
+    assert next(stream).text == "partial"
+    with pytest.raises(OpenAICompatibleProviderError, match="not retried"):
+        list(stream)
+    assert len(client.calls) == 1
+
+
 class StreamingChatClient:
     def __init__(self) -> None:
         self.calls: list[dict[str, object]] = []
@@ -60,6 +86,10 @@ class StreamingChatClient:
 
 
 class StreamOptionsRejectingClient(StreamingChatClient):
+    pass
+
+
+class MidStreamFailingClient(StreamingChatClient):
     pass
 
 
@@ -78,6 +108,8 @@ class StreamingCompletions:
             raise RuntimeError("Unsupported parameter: 'stream_options'")
         if isinstance(self._client, StreamOptionsRejectingClient):
             return [_chunk("Follow", finish_reason="stop")]
+        if isinstance(self._client, MidStreamFailingClient):
+            return _failing_stream()  # type: ignore[return-value]
         return [
             _chunk("Follow"),
             _chunk(" these"),
@@ -106,3 +138,8 @@ def _chunk(text: str, finish_reason: str | None = None) -> dict[str, object]:
             }
         ],
     }
+
+
+def _failing_stream():
+    yield _chunk("partial")
+    raise RuntimeError("connection interrupted")

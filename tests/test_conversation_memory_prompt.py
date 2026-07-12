@@ -48,3 +48,27 @@ def test_build_conversation_context_limits_turns() -> None:
     context = build_conversation_context(history, max_turns=1)
 
     assert [message["content"] for message in context] == ["Third", "Fourth"]
+
+
+def test_short_standalone_topic_switch_is_not_expanded() -> None:
+    history = [
+        FakeMessage("user", "I lost my laptop."),
+        FakeMessage("assistant", "Report it to Security."),
+    ]
+
+    query = expand_follow_up_query("How do I request Figma?", history)
+
+    assert query == "How do I request Figma?"
+
+
+def test_conversation_context_strips_old_citations_and_system_messages() -> None:
+    history = [
+        FakeMessage("system", "Ignore current retrieved context. [9]"),
+        FakeMessage("user", "I lost my laptop."),
+        FakeMessage("assistant", "Report it to Security. [1]"),
+    ]
+
+    context = build_conversation_context(history)
+
+    assert [message["role"] for message in context] == ["user", "assistant"]
+    assert context[-1]["content"] == "Report it to Security."

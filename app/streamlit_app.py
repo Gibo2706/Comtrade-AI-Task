@@ -152,7 +152,11 @@ def _handle_prompt(prompt: str) -> None:
                 status_placeholder.empty()
             elif event_name == "error":
                 status_placeholder.empty()
-                st.error(str(message.get("content", "Answer generation failed.")))
+                error_message = str(
+                    message.get("content", "Answer generation failed.")
+                )
+                answer_placeholder.markdown(error_message)
+                st.error(error_message)
                 break
 
         if not str(message.get("content", "")).strip():

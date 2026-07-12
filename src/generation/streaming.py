@@ -36,7 +36,7 @@ def stream_answer_result(
     )
     prepared = prepare_answer_run(config, search_fn=search_fn)
 
-    if prepared.pre_guardrail.refused:
+    if prepared.pre_guardrail.outcome != "grounded_answer":
         result = build_pre_generation_refusal_result(prepared)
         answer = str(result.get("answer", ""))
         yield AnswerStreamEvent("sources", {"citations": []})
@@ -44,10 +44,6 @@ def stream_answer_result(
         yield AnswerStreamEvent("answer_final", _answer_final_data(result), result=result)
         return
 
-    yield AnswerStreamEvent(
-        "sources",
-        {"citations": [citation.to_dict() for citation in prepared.context_citations]},
-    )
     yield AnswerStreamEvent(
         "status",
         {"stage": "generation", "message": "Generating grounded answer"},
@@ -60,12 +56,14 @@ def stream_answer_result(
         concise_answers=config.concise_answers,
         max_procedure_steps=config.max_procedure_steps,
         conversation_context=config.conversation_context,
+        dialogue_context=config.dialogue_context,
     )
 
     deltas: list[str] = []
     usage: dict[str, Any] | None = None
     finish_reason: str | None = None
     raw_metadata: dict[str, Any] = {}
+    buffer_until_validated = _has_active_dialogue(config)
 
     with prepared.timer.stage("llm_ms"):
         llm_start = time.monotonic()
@@ -81,7 +79,8 @@ def stream_answer_result(
             )
             for text in _fallback_chunks(response.content):
                 deltas.append(text)
-                yield AnswerStreamEvent("answer_delta", {"text": text})
+                if not buffer_until_validated:
+                    yield AnswerStreamEvent("answer_delta", {"text": text})
             raw_metadata.update(response.raw_metadata)
             usage = _usage_from_response(response)
             llm_latency_ms = _elapsed_ms(llm_start)
@@ -98,7 +97,8 @@ def stream_answer_result(
                 if not delta.text:
                     continue
                 deltas.append(delta.text)
-                yield AnswerStreamEvent("answer_delta", {"text": delta.text})
+                if not buffer_until_validated:
+                    yield AnswerStreamEvent("answer_delta", {"text": delta.text})
             llm_latency_ms = _elapsed_ms(llm_start)
 
     content = "".join(deltas)
@@ -123,7 +123,23 @@ def stream_answer_result(
         response=response,
         llm_latency_ms=llm_latency_ms,
     )
+    if buffer_until_validated:
+        # User-supplied incident details can contain instruction-like text. Do
+        # not expose model output derived from them until citation validation
+        # and post-generation guardrails have produced the final safe answer.
+        yield AnswerStreamEvent(
+            "answer_delta",
+            {"text": str(result.get("answer", ""))},
+        )
     yield AnswerStreamEvent("answer_final", _answer_final_data(result), result=result)
+
+
+def _has_active_dialogue(config: AnswerRunConfig) -> bool:
+    dialogue = config.dialogue_context
+    return bool(
+        dialogue.get("active_task")
+        or dialogue.get("follow_up_detected")
+    )
 
 
 def _fallback_chunks(text: str) -> Iterator[str]:

@@ -1,0 +1,63 @@
+flowchart LR
+    subgraph CLIENT["Client boundary"]
+        USER["Untrusted user input"]
+        UI["Streamlit chat, final source cards, feedback, explicit request forms"]
+        USER --> UI
+    end
+
+    subgraph SERVICE["Application process"]
+        API["FastAPI routes and schemas"]
+        DIALOGUE["Dialogue resolver: raw-domain check, expiry, allowlisted facts"]
+        ORCH["Contextual answer orchestration"]
+        RETRIEVAL["Lexical, vector, or hybrid retrieval"]
+        RANK["Intent, deterministic post-ranking, bounded context"]
+        GUARDS["Raw + contextual answerability and score guardrails"]
+        CLARIFY["Deterministic clarification: no LLM, no citations"]
+        REFUSE["Unsupported refusal: no LLM, no citations"]
+        LLMFLOW["Grounded LLM and citation validation"]
+        FINALIZE["Atomic final turn and CAS state transition"]
+        SOURCEAPI["Manifest-backed source routes"]
+
+        API --> DIALOGUE
+        DIALOGUE --> ORCH
+        ORCH --> RETRIEVAL
+        RETRIEVAL --> RANK
+        RANK --> GUARDS
+        GUARDS -->|incomplete supported task| CLARIFY
+        GUARDS -->|unsupported| REFUSE
+        GUARDS -->|grounded| LLMFLOW
+        CLARIFY --> FINALIZE
+        REFUSE --> FINALIZE
+        LLMFLOW --> FINALIZE
+        API --> SOURCEAPI
+    end
+
+    subgraph LOCAL["Operator-controlled local data"]
+        RAW["Manifest and 14 curated PDFs"]
+        CHUNKS["279 enriched chunks in JSONL"]
+        DB["SQLite conversations, expiring dialogue state, runs, feedback, requests"]
+        EVAL["Development, holdout, and evidence reports"]
+    end
+
+    subgraph EXTERNAL["Optional external service boundary"]
+        EMBED["Configured embeddings endpoint"]
+        QDRANT["Qdrant vector store"]
+        MODEL["Configured OpenAI-compatible LLM"]
+    end
+
+    UI -->|HTTP and SSE| API
+    DIALOGUE <-->|revisioned server state| DB
+    FINALIZE -->|one final transaction| DB
+    FINALIZE -->|authoritative final result| API
+    API --> UI
+    SOURCEAPI --> RAW
+    RETRIEVAL -->|verified local path| CHUNKS
+    RETRIEVAL -.->|vector and hybrid only| EMBED
+    EMBED -.-> QDRANT
+    QDRANT -.-> RETRIEVAL
+    GUARDS -.->|grounded outcome only| MODEL
+    MODEL -.-> LLMFLOW
+    CHUNKS --> EVAL
+    API --> EVAL
+
+    DIALOGUE -.->|never policy evidence or a citation source| ORCH

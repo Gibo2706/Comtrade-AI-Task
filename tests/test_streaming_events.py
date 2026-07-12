@@ -1,7 +1,10 @@
+import pytest
+
 from api_helpers import fake_stream_events, override_answer_generator, override_answer_stream_generator
 from app.sse_client import parse_sse_lines
+from src.api.routes.ask import _stream_answer_events
+from src.api.schemas import AskRequest
 from src.generation.streaming import AnswerStreamEvent
-import pytest
 
 
 @pytest.mark.anyio
@@ -174,3 +177,34 @@ async def test_streaming_endpoint_stores_error_after_mid_stream_failure(api_clie
     assert "event: answer_delta" in response.text
     assert "event: error" in response.text
     assert record.status == "error"
+
+
+@pytest.mark.anyio
+async def test_cancelled_stream_does_not_persist_partial_answer(
+    api_client_context,
+) -> None:
+    _, repository, _ = api_client_context
+    request = AskRequest(question="What should I do?")
+
+    def partial_stream(_request):
+        yield AnswerStreamEvent(
+            "status",
+            {"stage": "generation", "message": "Generating grounded answer"},
+        )
+        yield AnswerStreamEvent("answer_delta", {"text": "partial"})
+        raise AssertionError("cancelled stream must not be resumed")
+
+    events = _stream_answer_events(
+        request,
+        request,
+        None,
+        repository,
+        partial_stream,
+    )
+
+    await anext(events)  # request received
+    await anext(events)  # generation status
+    await anext(events)  # partial answer
+    await events.aclose()
+
+    assert repository.get_stats().ask_runs_total == 0

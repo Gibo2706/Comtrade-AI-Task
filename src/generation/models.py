@@ -1,9 +1,16 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from src.retrieval.models import RetrievalMode, SearchFilters, SearchResult
+
+
+DialogueOutcome = Literal[
+    "grounded_answer",
+    "clarification_required",
+    "unsupported_refusal",
+]
 
 
 @dataclass(frozen=True)
@@ -42,9 +49,10 @@ class ContextChunk:
     text: str
     rank: int
     candidate_rank: int | None
-    vector_score: float
+    retrieval_score: float
     adjusted_score: float | None
     retrieval_sources: tuple[str, ...] = field(default_factory=tuple)
+    vector_score: float | None = None
     lexical_score: float | None = None
     rrf_score: float | None = None
     ranking_reasons: tuple[str, ...] = field(default_factory=tuple)
@@ -69,9 +77,10 @@ class ContextChunk:
             text=_string(payload.get("text")).strip(),
             rank=result.rank,
             candidate_rank=result.candidate_rank,
-            vector_score=result.vector_score if result.vector_score is not None else result.score,
+            retrieval_score=result.score,
             adjusted_score=result.adjusted_score,
             retrieval_sources=tuple(result.retrieval_sources),
+            vector_score=result.vector_score,
             lexical_score=result.lexical_score,
             rrf_score=result.rrf_score,
             ranking_reasons=tuple(result.ranking_reasons),
@@ -109,6 +118,7 @@ class ContextChunk:
             "authority_rank": self.authority_rank,
             "rank": self.rank,
             "candidate_rank": self.candidate_rank,
+            "retrieval_score": self.retrieval_score,
             "vector_score": self.vector_score,
             "adjusted_score": self.adjusted_score,
             "retrieval_sources": list(self.retrieval_sources),
@@ -125,7 +135,8 @@ class ExcludedChunk:
     doc_id: str
     reason: str
     rank: int
-    vector_score: float
+    retrieval_score: float
+    vector_score: float | None
     adjusted_score: float | None
 
     def to_dict(self) -> dict[str, Any]:
@@ -150,11 +161,21 @@ class GuardrailResult:
     reason: str | None = None
     warnings: tuple[str, ...] = field(default_factory=tuple)
     metadata: dict[str, Any] = field(default_factory=dict)
+    outcome: DialogueOutcome = "grounded_answer"
+    deterministic_answer: str | None = None
+
+    def __post_init__(self) -> None:
+        # Preserve the pre-dialogue contract: every existing refused result is
+        # also an unsupported-refusal outcome even when the caller does not set
+        # the new field explicitly.
+        if self.refused and self.outcome != "unsupported_refusal":
+            object.__setattr__(self, "outcome", "unsupported_refusal")
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "refused": self.refused,
             "reason": self.reason,
+            "outcome": self.outcome,
             "warnings": list(self.warnings),
             "metadata": dict(self.metadata),
         }
@@ -194,6 +215,7 @@ class AnswerRunConfig:
     concise_answers: bool = True
     max_procedure_steps: int = 7
     conversation_context: tuple[dict[str, str], ...] = field(default_factory=tuple)
+    dialogue_context: dict[str, Any] = field(default_factory=dict)
 
 
 def _string(value: Any) -> str:

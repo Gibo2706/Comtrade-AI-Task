@@ -1,0 +1,49 @@
+flowchart TD
+    USER["Raw untrusted user message"] --> API["FastAPI validation"]
+    API --> CONVERSATION{"Known conversation and memory enabled"}
+
+    CONVERSATION -->|yes| LOAD["Load bounded history and revisioned expiring dialogue state"]
+    CONVERSATION -->|no| RAWCHECK["Fresh raw-message domain check"]
+    LOAD --> RAWCHECK
+
+    RAWCHECK --> SWITCH{"Valid active-task continuation"}
+    SWITCH -->|yes| EXTRACT["Extract only task-allowlisted user-reported facts"]
+    SWITCH -->|no or domain switch| RAWQUERY["Use raw question; do not inherit task"]
+    EXTRACT --> CONTEXTQUERY["Build fixed-template contextual retrieval query with delimited untrusted data"]
+
+    RAWQUERY --> INTENT["Classify query intent"]
+    CONTEXTQUERY --> INTENT
+    INTENT --> MODE{"Requested retrieval mode"}
+
+    MODE -->|lexical, verified local path| LEX["Cached BM25-style search over chunks.jsonl"]
+    MODE -->|vector, optional external path| VEC["Query embedding and Qdrant cosine search"]
+    MODE -->|hybrid, optional external path| HYBRID["Vector and lexical candidates"]
+    HYBRID --> RRF["Reciprocal rank fusion"]
+
+    LEX --> RANK["Deterministic post-ranking"]
+    VEC --> RANK
+    RRF --> RANK
+    RANK --> EVIDENCE["Bounded document context and request-local citation IDs"]
+    EVIDENCE --> GUARD["Answerability uses raw message, contextual query, active task, and selected evidence"]
+
+    GUARD -->|unsupported| REFUSE["Deterministic refusal; no LLM; empty citations"]
+    GUARD -->|supported but incomplete| CLARIFY["Deterministic task clarification; no LLM; empty citations"]
+    GUARD -->|grounded| PROMPT["Static rules + retrieved documents + labelled user-reported facts"]
+    LOAD -.->|bounded history; never evidence| PROMPT
+    PROMPT --> LLM["OpenAI-compatible LLM"]
+    LLM --> VALIDATE{"Citation and post-generation validation pass"}
+    VALIDATE -->|no| REFUSE
+    VALIDATE -->|yes| FINAL["Accepted answer with used document citations only"]
+
+    REFUSE --> TRANSITION["Compute preserve, upsert, or delete state transition"]
+    CLARIFY --> TRANSITION
+    FINAL --> TRANSITION
+    TRANSITION --> COMMIT["Atomic finalization: one run, original user message, final assistant message, CAS state transition"]
+    COMMIT --> RESPONSE["JSON or authoritative answer_final and done SSE events"]
+    RESPONSE --> USER
+
+    MODE -->|dependency failure| ERROR["Safe API or stream error"]
+    LLM -->|terminal failure| ERROR
+    ERROR --> RESET["Clear partial client citations; do not persist messages or change dialogue state"]
+    RESET --> USER
+    API -->|stream cancelled before answer_final| CANCEL["No final persistence; state and messages unchanged"]

@@ -5,6 +5,7 @@ import json
 import math
 import re
 import sys
+import threading
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -76,6 +77,23 @@ class LexicalScoredDocument:
     document: LexicalDocument
     raw_score: float
     reasons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class LexicalIndexFileSignature:
+    mtime_ns: int
+    ctime_ns: int
+    size: int
+
+
+@dataclass(frozen=True)
+class LexicalIndexCacheEntry:
+    signature: LexicalIndexFileSignature
+    index: "LexicalSearchIndex"
+
+
+_LEXICAL_INDEX_CACHE: dict[Path, LexicalIndexCacheEntry] = {}
+_LEXICAL_INDEX_CACHE_LOCK = threading.RLock()
 
 
 class LexicalSearchIndex:
@@ -204,7 +222,7 @@ def run_lexical_search_with_diagnostics(
 ) -> SemanticSearchRun:
     timer = StageTimer()
     with timer.stage("lexical_index_ms"):
-        index = LexicalSearchIndex.from_jsonl(chunks_path)
+        index, cache_diagnostics = get_cached_lexical_index(chunks_path)
     with timer.stage("lexical_search_ms"):
         results = index.search(query=query, top_k=top_k, filters=filters)
     return SemanticSearchRun(
@@ -212,8 +230,83 @@ def run_lexical_search_with_diagnostics(
         diagnostics=SemanticSearchDiagnostics(
             timing=timer.to_dict(include_total=True),
             query_embedding_cache={},
+            metadata={"lexical_index_cache": cache_diagnostics},
         ),
     )
+
+
+def get_cached_lexical_index(
+    chunks_path: Path = CHUNKS_PATH,
+) -> tuple[LexicalSearchIndex, dict[str, Any]]:
+    resolved_path = chunks_path.resolve()
+    with _LEXICAL_INDEX_CACHE_LOCK:
+        signature = _file_signature(resolved_path)
+        cached = _LEXICAL_INDEX_CACHE.get(resolved_path)
+        if cached and cached.signature == signature:
+            return cached.index, _cache_diagnostics(
+                hit=True,
+                invalidated=False,
+                signature=signature,
+                document_count=cached.index.document_count,
+            )
+
+        invalidated = cached is not None
+        index, stable_signature = _build_stable_index(resolved_path)
+        _LEXICAL_INDEX_CACHE[resolved_path] = LexicalIndexCacheEntry(
+            signature=stable_signature,
+            index=index,
+        )
+        return index, _cache_diagnostics(
+            hit=False,
+            invalidated=invalidated,
+            signature=stable_signature,
+            document_count=index.document_count,
+        )
+
+
+def clear_lexical_index_cache() -> None:
+    """Clear the process cache; intended for tests and controlled reloads."""
+    with _LEXICAL_INDEX_CACHE_LOCK:
+        _LEXICAL_INDEX_CACHE.clear()
+
+
+def _build_stable_index(path: Path) -> tuple[LexicalSearchIndex, LexicalIndexFileSignature]:
+    for _ in range(2):
+        before = _file_signature(path)
+        index = LexicalSearchIndex.from_jsonl(path)
+        after = _file_signature(path)
+        if before == after:
+            return index, after
+    raise RuntimeError(f"Chunk file changed while building lexical index: {path.name}")
+
+
+def _file_signature(path: Path) -> LexicalIndexFileSignature:
+    stat = path.stat()
+    return LexicalIndexFileSignature(
+        mtime_ns=stat.st_mtime_ns,
+        ctime_ns=stat.st_ctime_ns,
+        size=stat.st_size,
+    )
+
+
+def _cache_diagnostics(
+    *,
+    hit: bool,
+    invalidated: bool,
+    signature: LexicalIndexFileSignature,
+    document_count: int,
+) -> dict[str, Any]:
+    return {
+        "enabled": True,
+        "hit": hit,
+        "invalidated": invalidated,
+        "freshness": {
+            "mtime_ns": signature.mtime_ns,
+            "ctime_ns": signature.ctime_ns,
+            "size": signature.size,
+        },
+        "document_count": document_count,
+    }
 
 
 def load_lexical_documents(chunks_path: Path = CHUNKS_PATH) -> list[LexicalDocument]:

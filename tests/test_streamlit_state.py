@@ -1,7 +1,8 @@
 from app import state
 
 
-def test_ensure_state_sets_defaults() -> None:
+def test_ensure_state_sets_defaults(monkeypatch) -> None:
+    monkeypatch.delenv("API_BASE_URL", raising=False)
     session = {}
 
     state.ensure_state(session)
@@ -12,6 +13,15 @@ def test_ensure_state_sets_defaults() -> None:
     assert session["retrieval_mode"] == "hybrid"
     assert session["max_chunks"] == 3
     assert session["submitted_feedback"] == set()
+
+
+def test_ensure_state_uses_configured_api_base_url(monkeypatch) -> None:
+    monkeypatch.setenv("API_BASE_URL", "  http://127.0.0.1:18000/  ")
+    session = {}
+
+    state.ensure_state(session)
+
+    assert session["api_base_url"] == "http://127.0.0.1:18000/"
 
 
 def test_append_messages_and_clear_chat() -> None:
@@ -232,3 +242,29 @@ def test_final_sources_event_replaces_preliminary_citations() -> None:
     message = session["messages"][message_index]
     assert message["citations"] == [{"citation_id": 1}]
     assert message["used_citation_ids"] == [1]
+
+
+def test_stream_error_clears_preliminary_sources_and_used_ids() -> None:
+    session = {}
+    state.ensure_state(session)
+    message_index = state.start_assistant_message(session)
+    state.apply_stream_event_to_assistant_message(
+        session,
+        message_index,
+        {
+            "event": "sources",
+            "data": {"citations": [{"citation_id": 1}], "used_citation_ids": [1]},
+        },
+    )
+    session["messages"][message_index]["used_citation_ids"] = [1]
+
+    state.apply_stream_event_to_assistant_message(
+        session,
+        message_index,
+        {"event": "error", "data": {"message": "Generation failed"}},
+    )
+
+    message = session["messages"][message_index]
+    assert message["status"] == "error"
+    assert message["citations"] == []
+    assert message["used_citation_ids"] == []

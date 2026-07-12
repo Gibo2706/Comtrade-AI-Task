@@ -71,6 +71,15 @@ def initialize_schema(connection: sqlite3.Connection) -> None:
             updated_at TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS conversation_dialogue_states (
+            conversation_id TEXT PRIMARY KEY,
+            state_json TEXT NOT NULL,
+            revision INTEGER NOT NULL CHECK (revision >= 1),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE
+        );
+
         CREATE TABLE IF NOT EXISTS conversation_messages (
             id TEXT PRIMARY KEY,
             conversation_id TEXT NOT NULL,

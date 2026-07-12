@@ -49,3 +49,17 @@ async def test_ask_without_conversation_id_behaves_as_before(api_client_context)
     assert response.status_code == 200
     assert response.json().get("conversation_id") is None
     assert repository.list_recent_ask_runs(limit=1)
+
+
+@pytest.mark.anyio
+async def test_ask_rejects_unknown_conversation_id(api_client_context) -> None:
+    client, _, app = api_client_context
+    override_answer_generator(app, lambda request: fake_answer_result(request.question))
+
+    response = await client.post(
+        "/ask",
+        json={"question": "What should I do?", "conversation_id": "missing-conversation"},
+    )
+
+    assert response.status_code == 400
+    assert "Unknown conversation_id" in response.json()["detail"]

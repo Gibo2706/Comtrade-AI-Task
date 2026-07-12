@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from src.config import PROJECT_ROOT
+
 
 IDENTITY_FIELDS = (
     "chunk_id",
@@ -264,10 +266,18 @@ def build_enrichment_report(
         ),
         "changed_chunks_count": changed_chunks_count,
         "unchanged_chunks_count": len(after_chunks) - changed_chunks_count,
-        "backup_path": str(backup_path),
+        "backup_path": _report_path(backup_path),
         "generated_at": _utc_now(),
         "examples": _examples(before_chunks, after_chunks),
     }
+
+
+def _report_path(path: Path) -> str:
+    resolved = Path(path).resolve()
+    try:
+        return resolved.relative_to(PROJECT_ROOT).as_posix()
+    except ValueError:
+        return f"external:{resolved.name}"
 
 
 def render_enrichment_report(report: dict[str, Any]) -> str:

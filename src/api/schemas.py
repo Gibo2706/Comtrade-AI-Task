@@ -16,6 +16,9 @@ class RetrievalFiltersRequest(BaseModel):
 class AskRequest(BaseModel):
     _conversation_context: list[dict[str, str]] = PrivateAttr(default_factory=list)
     _retrieval_query: str | None = PrivateAttr(default=None)
+    _dialogue_context: dict[str, Any] = PrivateAttr(default_factory=dict)
+    _dialogue_state_before: dict[str, Any] | None = PrivateAttr(default=None)
+    _dialogue_resolution: Any | None = PrivateAttr(default=None)
 
     question: str = Field(..., min_length=2, max_length=2000)
     conversation_id: str | None = Field(None, max_length=80)
@@ -58,10 +61,25 @@ class RetrievalResponse(BaseModel):
     answerability_supported: bool | None = None
     answerability_reason: str | None = None
     answerability_query_domain_terms: list[str] | None = None
+    answerability_unsupported_domain_terms: list[str] | None = None
     answerability_retrieved_topics: list[str] | None = None
     answerability_retrieved_subtopics: list[str] | None = None
     answerability_top_source_titles: list[str] | None = None
     answerability_evidence_overlap_terms: list[str] | None = None
+    answerability_aligned_topics: list[str] | None = None
+    answerability_evidence_authority_ranks: list[int] | None = None
+    answerability_decision_signals: list[str] | None = None
+    raw_question: str | None = None
+    contextual_retrieval_query: str | None = None
+    follow_up_detected: bool | None = None
+    follow_up_reason: str | None = None
+    inherited_intent: str | None = None
+    active_task: str | None = None
+    requested_fields: list[str] | None = None
+    collected_fields: dict[str, Any] | None = None
+    state_expired: bool | None = None
+    domain_switch_detected: bool | None = None
+    dialogue_outcome: str | None = None
 
 
 class LLMResponseMetadata(BaseModel):
@@ -136,6 +154,7 @@ class BusinessRequestResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
+    version: str
     status: str
     qdrant: str
     database: str
