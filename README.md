@@ -399,6 +399,7 @@ Runtime SQLite files and sidecars are ignored by `.gitignore`. Treat them as loc
 | Document | Purpose |
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | Boundaries, components, data flow, trust, failure behavior, and non-goals |
+| [Architecture diagrams](docs/DIAGRAMS.md) | Eight rendered system views with canonical Mermaid sources and presentation guidance |
 | [Knowledge preparation](docs/KNOWLEDGE_PREPARATION.md) | Source governance, extraction, chunking, enrichment, and artifact facts |
 | [Hybrid retrieval](docs/HYBRID_RETRIEVAL.md) | Vector/lexical/RRF behavior and score semantics |
 | [Conversation memory](docs/CONVERSATION_MEMORY.md) | Bounded history, expiring server-owned workflow state, and the non-citable-memory contract |
@@ -409,7 +410,9 @@ Runtime SQLite files and sidecars are ignored by `.gitignore`. Treat them as loc
 | [Defense guide](docs/DEFENSE_GUIDE.md) | Code anchors, design rationale, limitations, and interview questions |
 | [Submission checklist](docs/SUBMISSION_CHECKLIST.md) | Offline/live verification and integrity gates |
 
-Canonical Mermaid sources live in `docs/diagrams/`; the presentation overview is `docs/assets/architecture-overview.svg`.
+Canonical Mermaid sources live in `docs/diagrams/`; all eight corresponding SVGs live
+in `docs/assets/` and are indexed in the [diagram gallery](docs/DIAGRAMS.md). Regenerate
+them reproducibly with `scripts/render_diagrams.sh` under Node.js 18 or newer.
 
 ## Known limitations
 

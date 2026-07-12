@@ -1,48 +1,77 @@
 flowchart LR
+    accTitle: Offline knowledge preparation and indexing pipeline
+    accDescr: Curated PDFs and manifest metadata pass fail-closed validation, deterministic extraction and chunking, artifact checks, local lexical indexing, and optional vector indexing.
+
     subgraph INPUT["Curated source boundary"]
-        PUB["10 public PDFs"]
-        SYN["4 synthetic internal PDFs"]
-        MAN["Manifest with provenance and metadata"]
+        direction TB
+        PUBLIC["10 public reference PDFs"]
+        INTERNAL["4 synthetic internal procedure PDFs"]
+        MANIFEST["manifest.json<br/>doc ID · title · provenance · authority · confidentiality"]
     end
 
-    subgraph PREP["Offline preparation process"]
-        VALIDATE{"Manifest and PDF validation"}
-        EXTRACT["PyMuPDF page text extraction"]
-        CLEAN["Text cleaning and section detection"]
-        CHUNK["Soft chunk targets: 1800 min, 3500 max, 400 overlap"]
-        META["Page provenance, metadata, and content hash"]
-        ENRICH["Deterministic subtopic, type, and priority enrichment"]
-        CHECK{"Identity and output validation"}
+    subgraph GOVERN["Fail-closed governance"]
+        direction TB
+        VALIDATE{"Manifest + path + PDF validation"}
+        FAIL["Stop run<br/>record failed/incomplete corpus"]
     end
 
-    subgraph ARTIFACTS["Repository artifacts"]
-        JSONL["chunks.jsonl: 279 chunks from 333 pages"]
-        REPORTS["Ingestion and enrichment reports"]
+    subgraph PREPARE["Deterministic page and chunk preparation"]
+        direction TB
+        EXTRACT["PyMuPDF page extraction<br/>retain document + page identity"]
+        CLEAN["Normalize whitespace<br/>remove repeated noise"]
+        SECTIONS["Detect headings and section boundaries"]
+        CHUNK["Section-aware soft chunking<br/>1800 min · 3500 max · 400 overlap"]
+        METADATA["Attach page ranges · source metadata<br/>content hash · stable chunk ID"]
+        ENRICH["Deterministic enrichment<br/>content type · subtopic · authority priority"]
+        VERIFY{"Identity + metadata + output checks"}
+    end
+
+    subgraph ARTIFACTS["Versioned repository artifacts"]
+        direction TB
+        CHUNKS[("chunks.jsonl<br/>279 chunks · 333 pages")]
+        INGESTREPORT["ingestion_report.json<br/>14 succeeded · 0 failed"]
+        ENRICHREPORT["enrichment_report.json"]
         SAMPLE["Human-review sample chunks"]
     end
 
-    subgraph INDEXING["Optional external indexing boundary"]
-        EMBED["OpenAI embeddings API"]
-        QDRANT["Qdrant cosine collection"]
-        INDEXREPORT["Indexing report"]
+    subgraph LOCALRETRIEVAL["Local online retrieval path"]
+        LEXICAL["Freshness-aware lexical index<br/>built/cached in application process"]
     end
 
-    FAIL["Stop or record incomplete corpus"]
+    subgraph VECTORINDEX["Optional vector indexing boundary"]
+        direction TB
+        EMBED["Configured embedding model<br/>batch canonical chunk text"]
+        QDRANT[("Qdrant collection<br/>1536-d cosine vectors + payload metadata")]
+        INDEXCHECK{"Count + dimension + payload validation"}
+        INDEXREPORT["indexing_report.json"]
+    end
 
-    PUB --> VALIDATE
-    SYN --> VALIDATE
-    MAN --> VALIDATE
+    PUBLIC --> VALIDATE
+    INTERNAL --> VALIDATE
+    MANIFEST --> VALIDATE
     VALIDATE -->|valid| EXTRACT
     VALIDATE -->|invalid| FAIL
-    EXTRACT --> CLEAN
-    CLEAN --> CHUNK
-    CHUNK --> META
-    META --> ENRICH
-    ENRICH --> CHECK
-    CHECK -->|valid| JSONL
-    CHECK -->|invalid| FAIL
-    JSONL --> REPORTS
-    JSONL --> SAMPLE
-    JSONL --> EMBED
-    EMBED --> QDRANT
-    QDRANT --> INDEXREPORT
+    EXTRACT --> CLEAN --> SECTIONS --> CHUNK --> METADATA --> ENRICH --> VERIFY
+    VERIFY -->|valid| CHUNKS
+    VERIFY -->|invalid| FAIL
+    CHUNKS --> INGESTREPORT
+    CHUNKS --> ENRICHREPORT
+    CHUNKS --> SAMPLE
+    CHUNKS --> LEXICAL
+    CHUNKS -.->|explicit indexing command| EMBED --> QDRANT --> INDEXCHECK
+    INDEXCHECK -->|valid| INDEXREPORT
+    INDEXCHECK -->|invalid| FAIL
+
+    classDef source fill:#dbeafe,stroke:#2563eb,color:#0f172a,stroke-width:1.5px;
+    classDef process fill:#dcfce7,stroke:#16a34a,color:#0f172a,stroke-width:1.5px;
+    classDef control fill:#ffedd5,stroke:#ea580c,color:#0f172a,stroke-width:1.5px;
+    classDef store fill:#ede9fe,stroke:#7c3aed,color:#0f172a,stroke-width:1.5px;
+    classDef external fill:#fef2f2,stroke:#dc2626,color:#0f172a,stroke-width:1.5px,stroke-dasharray:6 4;
+    classDef failure fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d,stroke-width:2px;
+
+    class PUBLIC,INTERNAL,MANIFEST source;
+    class EXTRACT,CLEAN,SECTIONS,CHUNK,METADATA,ENRICH,LEXICAL process;
+    class VALIDATE,VERIFY,INDEXCHECK control;
+    class CHUNKS,QDRANT store;
+    class EMBED external;
+    class FAIL failure;

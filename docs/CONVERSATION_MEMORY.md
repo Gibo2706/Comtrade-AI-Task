@@ -9,6 +9,10 @@ Conversation support is persisted in SQLite and has three separate jobs:
 None of these is retrieval evidence or policy truth. Only newly retrieved corpus
 chunks can receive citation IDs and support company procedures.
 
+The [conversation-memory lifecycle diagram](assets/conversation-memory-lifecycle.svg)
+shows the request-time read path, atomic successful-turn boundary, and background
+summary CAS in one view.
+
 ## Storage and API boundary
 
 SQLite stores `conversations`, `conversation_messages`,

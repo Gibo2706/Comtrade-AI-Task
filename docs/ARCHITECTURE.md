@@ -6,11 +6,14 @@ The Enterprise Knowledge Assistant is a retrieval-augmented generation (RAG) dem
 
 The system is designed to demonstrate grounded answers, explicit refusals, source traceability, and evaluation evidence. It is not a production knowledge-governance or authorization platform.
 
-The canonical diagrams are:
+The canonical visual entry point is the [Architecture Diagram
+Gallery](DIAGRAMS.md). It contains eight rendered, accessible SVGs and their Mermaid
+sources: presentation overview, system context, component map, offline preparation,
+online request sequence, conversation-memory lifecycle, evaluation pipeline, and
+security/trust boundaries. The gallery also documents the shared visual language and
+the pinned regeneration command.
 
-- [`diagrams/system-components.mmd`](diagrams/system-components.mmd)
-- [`diagrams/offline-knowledge-pipeline.mmd`](diagrams/offline-knowledge-pipeline.mmd)
-- [`diagrams/online-rag-request-flow.mmd`](diagrams/online-rag-request-flow.mmd)
+![System context](assets/system-context.svg)
 
 ## System boundaries
 

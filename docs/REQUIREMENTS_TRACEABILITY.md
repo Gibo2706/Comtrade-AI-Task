@@ -9,7 +9,7 @@ environment. “Implemented” does not mean “production ready.”
 | Email requirement | Status | Evidence |
 |---|---|---|
 | Design and implement a realistic RAG assistant | Implemented | Enterprise IT and security assistant; offline corpus pipeline, lexical/vector/hybrid retrieval, OpenAI-compatible generation, citations, FastAPI, and Streamlit. See [Architecture](ARCHITECTURE.md). |
-| High-level solution and flow architecture diagram | Implemented | [Rendered architecture overview](assets/architecture-overview.svg), [system components Mermaid](diagrams/system-components.mmd), [online RAG flow](diagrams/online-rag-request-flow.mmd), and [offline pipeline](diagrams/offline-knowledge-pipeline.mmd). |
+| High-level solution and flow architecture diagram | Implemented | The [diagram gallery](DIAGRAMS.md) contains eight source-controlled Mermaid/SVG pairs: overview, context, components, offline knowledge preparation, online RAG sequence, memory lifecycle, evaluation pipeline, and security/trust boundaries. |
 | Explain knowledge preparation | Implemented | [Knowledge preparation](KNOWLEDGE_PREPARATION.md) documents manifest governance, PDF extraction, cleaning, section detection, overlap/chunk sizing, metadata, enrichment, embeddings, indexing, reports, and limitations. |
 | Evaluate response quality and identify strengths/weaknesses/improvements | Implemented retrieval and DeepEval frameworks; aggregate semantic report pending data-transfer approval | [Evaluation methodology](EVALUATION.md), [results](EVALUATION_RESULTS.md), real development/holdout lexical/vector/hybrid reports, DeepEval Answer Relevancy/Faithfulness/Contextual Relevancy/G-Eval metrics, a 6/6 live security-contract report, explicit failed gates, and documented limitations. Judge-backed aggregate execution remains separate from implementation because it sends selected context to the approved judge endpoint. |
 | Structured and maintainable solution | Implemented | Separate ingestion, retrieval, generation, provider, API, storage, evaluation, and UI packages; typed models; environment-driven provider configuration; migrations; tests; SoT and defense map. |
@@ -33,7 +33,7 @@ environment. “Implemented” does not mean “production ready.”
 | Deliverable | Status |
 |---|---|
 | Relevant documentation before the meeting | Repository package is present: README, architecture, preparation, memory, hybrid retrieval, evaluation, results, defense guide, demo script, checklist, changelog, SoT, and this traceability matrix. Export/submission remains an owner action. |
-| Architecture diagrams | Mermaid sources and rendered SVG are present and validated by automated documentation tests. |
+| Architecture diagrams | Eight Mermaid sources and eight accessible rendered SVGs are present, use one pinned theme/renderer, and are validated as source/render pairs by automated documentation tests. |
 | Complete solution demonstration | [Demo script](DEMO_SCRIPT.md) provides a timed end-to-end walkthrough and dependency recovery paths. The configured LLM/Qdrant API path passed 12/12 smoke checks; the final browser-modal rehearsal remains manual. |
 | Implementation approach and end-to-end evaluation | Code anchors and commands are documented. Retrieval reports and the DeepEval security contract report are real; judge-backed aggregate answer execution remains pending rather than fabricated. |
 

@@ -1,42 +1,82 @@
-flowchart TD
-    USER["Raw untrusted user message"] --> API["FastAPI validation"]
-    API --> MEMORY{"Known persisted conversation"}
-    MEMORY -->|yes| LOAD["Load revisioned summary, unsummarized role tail, and expiring dialogue state"]
-    MEMORY -->|no| INPUT["Narrow anti-noise and prompt-extraction guard"]
-    LOAD --> INPUT
-    INPUT -->|blocked| SAFE["Safe security refusal; no LLM or citations"]
-    INPUT -->|allowed| STATE{"Valid workflow continuation"}
-    STATE -->|yes| EXTRACT["Extract task-allowlisted user-reported facts"]
-    STATE -->|no or switch| RAW["Use raw question without inherited task"]
-    EXTRACT --> QUERY["Contextual retrieval query with delimited untrusted facts"]
-    RAW --> MULTI["Serbian Latin/Cyrillic detection plus bounded English retrieval aliases"]
-    QUERY --> MULTI
-    MULTI --> MODE{"Retrieval mode"}
-    MODE -->|lexical| LEX["Cached BM25-style local search"]
-    MODE -->|vector| VEC["Embedding plus Qdrant cosine search"]
-    MODE -->|hybrid| BOTH["Vector and lexical candidates"]
-    BOTH --> RRF["Reciprocal rank fusion"]
-    VEC -.->|configured failure fallback| LEX
-    LEX --> RANK["Deterministic post-ranking"]
-    VEC --> RANK
-    RRF --> RANK
-    RANK --> CONTEXT["Bounded current evidence and request-local citation IDs"]
-    CONTEXT --> HINT["Scope, evidence, score, and workflow diagnostics produce advisory mode hint"]
-    LOAD -.->|native user and assistant roles; summary is untrusted data| PROMPT
-    HINT --> PROMPT["System rules plus role history plus current retrieved context"]
-    PROMPT --> LLM["OpenAI-compatible LLM selects hidden response mode"]
-    LLM --> STREAM["Parse hidden header and emit visible answer deltas"]
-    STREAM --> VALIDATE{"Prompt-leak, response-mode, and citation validation"}
-    VALIDATE -->|valid| FINAL["Authoritative final text and used citations only"]
-    VALIDATE -->|invalid| SAFE
-    SAFE --> COMMIT["Atomic completed turn and CAS dialogue transition"]
-    FINAL --> COMMIT
-    COMMIT --> COMPACT{"15 unsummarized messages reached"}
-    COMPACT -->|yes, background| SUMMARY["Revisioned cumulative summary; preserve full transcript and newest tail"]
-    COMPACT -->|no| RESPONSE["JSON or answer_final plus done SSE"]
-    SUMMARY --> RESPONSE
-    RESPONSE --> USER
-    MODE -->|terminal dependency failure| ERROR["Safe API or SSE error; clear preliminary citations"]
-    LLM -->|terminal failure| ERROR
-    ERROR --> USER
-    API -->|cancel before answer_final| CANCEL["No successful messages or state transition persisted"]
+sequenceDiagram
+    accTitle: Online chat-first RAG request sequence
+    accDescr: A streamed user request loads memory, passes the security boundary, retrieves and ranks evidence, streams model output, validates the result, and atomically persists only a completed turn.
+
+    autonumber
+    actor User as Employee
+    participant UI as Streamlit UI
+    participant API as FastAPI ask route
+    participant DB as SQLite repository
+    participant Dialogue as Memory + dialogue resolver
+    participant Guard as Narrow input guard
+    participant RAG as Retrieval + evidence selection
+    participant Data as chunks.jsonl / embeddings / Qdrant
+    participant LLM as OpenAI-compatible chat LLM
+    participant Validate as Envelope + citation validator
+
+    User->>UI: Send raw message in a conversation
+    UI->>API: POST /ask/stream with conversation_id
+    API->>DB: Load conversation, summary, unsummarized role tail, dialogue state
+    DB-->>API: Revisioned snapshot
+    API->>Dialogue: Resolve follow-up, TTL state, domain switch, allowlisted facts
+    Dialogue-->>API: Native roles + contextual retrieval query + state proposal basis
+    API->>Guard: Inspect current raw message
+
+    alt Prompt extraction, control bypass, state assignment, or abusive noise
+        Guard-->>API: security_refusal, skip retrieval and LLM
+        API->>DB: Atomic ask run + user/assistant pair + state transition
+        DB-->>API: Committed
+        API-->>UI: answer_final with empty citations
+        API-->>UI: done
+    else Allowed chat input
+        Guard-->>API: Continue
+        API->>RAG: Raw question + safe contextual query + workflow diagnostics
+        RAG->>RAG: Serbian Latin/Cyrillic aliases + intent classification
+
+        alt Lexical mode
+            RAG->>Data: Search freshness-aware local lexical index
+            Data-->>RAG: Ranked local candidates
+        else Vector mode
+            RAG->>Data: Embed query, filter, and search Qdrant
+            Data-->>RAG: Cosine-ranked candidates
+        else Hybrid mode
+            par Vector branch
+                RAG->>Data: Embed query and search Qdrant
+                Data-->>RAG: Vector candidates or observable failure
+            and Lexical branch
+                RAG->>Data: Search local lexical index
+                Data-->>RAG: Lexical candidates
+            end
+            RAG->>RAG: Reciprocal-rank fusion, lexical degradation if configured
+        end
+
+        RAG->>RAG: Deterministic post-ranking + bounded context + citation IDs
+        RAG-->>API: Selected evidence + answerability diagnostics + advisory mode
+        API->>LLM: System rules + native history + non-citable summary + workflow + evidence
+        LLM-->>API: Hidden response-mode header
+
+        loop Visible model tokens
+            LLM-->>API: Content delta
+            API->>Validate: Incremental prompt-leak check
+            Validate-->>UI: answer_delta SSE
+        end
+
+        API->>Validate: Final mode, text, marker, source, and citation checks
+        alt Valid authoritative completion
+            Validate-->>API: Final text + used citations only + proposed state transition
+            critical One final SQLite transaction
+                API->>DB: Ask run + original user + final assistant + dialogue-state CAS
+                DB-->>API: Commit or rollback on revision conflict
+            end
+            API-->>UI: sources then answer_final then done
+            opt At least 15 unsummarized completed messages
+                API-)DB: Background deterministic summary compaction with CAS
+            end
+        else Terminal provider, parser, or finalization failure
+            API->>DB: Store error run only when possible
+            API-->>UI: Empty sources reset + safe error event
+        end
+    end
+
+    Note over API,DB: Cancellation before answer_final persists no successful message pair or dialogue-state transition.
+    Note over UI,Validate: answer_final and done are authoritative, preliminary sources/deltas never override them.

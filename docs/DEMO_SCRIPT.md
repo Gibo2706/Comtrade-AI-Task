@@ -34,6 +34,22 @@ curl -fsS --max-time 5 http://127.0.0.1:8000/health | .venv/bin/python -m json.t
 
 The release validation observed a healthy Qdrant service and collection, but always rerun this preflight because dependency state can change. A failed check blocks vector and hybrid demonstrations but does not block local lexical retrieval. Do not print `.env` or credential values during preflight.
 
+## Architecture opening — 60 seconds
+
+Open the [architecture overview](assets/architecture-overview.svg), then say:
+
+> The system has three deliberately separate paths. Offline preparation converts a
+> governed PDF inventory into canonical citation-ready chunks and optional vector
+> indexes. The online path combines bounded conversation memory, narrow input
+> security, multilingual retrieval, evidence selection, a chat LLM, streaming, and
+> atomic finalization. The quality path measures retrieval deterministically and
+> answer behavior with DeepEval plus exact response contracts.
+
+Keep the full [diagram gallery](DIAGRAMS.md) open as a fallback. Use system context for
+boundaries, the online sequence for the live request, the evaluation pipeline for the
+metrics section, and the trust-boundary view only when security or prompt injection is
+discussed. Do not begin with the dense component map.
+
 ### Verified two-turn regression, not a live demo claim
 
 The exact malware continuation is covered by an automated service-level regression:

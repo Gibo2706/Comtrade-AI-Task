@@ -1,0 +1,88 @@
+flowchart TB
+    accTitle: Retrieval and DeepEval quality pipeline
+    accDescr: Versioned datasets feed deterministic retrieval evaluation and application answer collection, followed by DeepEval semantic and response-contract metrics, gates, reports, and human error analysis.
+
+    subgraph INPUTS["Versioned evaluation inputs"]
+        DEV["Development split<br/>visible for iteration"]
+        HOLDOUT["Frozen/seen holdout<br/>no tuning after inspection"]
+        SERBIAN["Serbian Latin/Cyrillic smoke<br/>supported-only · not holdout"]
+        SECURITY["Security contract set<br/>English + Serbian · LLM forbidden"]
+        CHUNKS[("Canonical chunks.jsonl<br/>content hash + selected chunk lookup")]
+    end
+
+    subgraph RETRIEVAL["Mode A · deterministic retrieval evaluation"]
+        SEARCH["Run lexical / vector / hybrid retrieval<br/>same query bridge + post-ranking as application"]
+        RANKMETRICS["Supported-only Hit@1/3/5 · MRR<br/>page/source diagnostics · latency"]
+
+        SEARCH --> RANKMETRICS
+    end
+
+    subgraph ANSWER["Mode B · application answer collection"]
+        API["Bound FastAPI /ask<br/>real generation configuration + debug IDs"]
+        TESTCASE["DeepEval LLMTestCase<br/>input · actual_output · retrieval_context · metadata"]
+        RESOLVE["Resolve selected chunk IDs locally<br/>full context is transient and omitted from reports"]
+
+        API --> TESTCASE
+        RESOLVE --> TESTCASE
+    end
+
+    subgraph DEEPEVAL["Mode C · DeepEval 4.1.0"]
+        CONTRACT["Custom deterministic Response Contract<br/>mode · LLM use · refusal · citations · source · leakage"]
+        RELEVANCY["Answer Relevancy<br/>does the answer address the question?"]
+        FAITHFULNESS["Faithfulness<br/>are answer claims supported by selected context?"]
+        CONTEXTUAL["Contextual Relevancy<br/>is selected evidence useful for the question?"]
+        SCOPE["G-Eval Scope Response Quality<br/>natural, concise, non-invented refusal behavior"]
+        JUDGE["Configured approved judge model<br/>OpenAI-compatible adapter"]
+
+        RELEVANCY -.-> JUDGE
+        FAITHFULNESS -.-> JUDGE
+        CONTEXTUAL -.-> JUDGE
+        SCOPE -.-> JUDGE
+    end
+
+    subgraph OUTPUTS["Evidence and release decision"]
+        AGGREGATE["Aggregate only applicable denominators<br/>metric averages · pass rates · failed IDs · latency"]
+        GATES{"Configured quality gates"}
+        REPORTS[("Strict JSON + readable Markdown<br/>dataset/chunk hashes · revision · models · thresholds · reasons")]
+        HUMAN["Human error analysis<br/>strengths · weaknesses · improvement backlog"]
+
+        AGGREGATE --> GATES --> REPORTS --> HUMAN
+    end
+
+    DEV --> SEARCH
+    HOLDOUT --> SEARCH
+    SERBIAN --> SEARCH
+    CHUNKS --> SEARCH
+    DEV --> API
+    HOLDOUT --> API
+    SECURITY --> API
+    CHUNKS --> RESOLVE
+    TESTCASE -->|all cases, local deterministic check| CONTRACT
+    TESTCASE -->|grounded answer| RELEVANCY
+    TESTCASE -->|grounded answer| FAITHFULNESS
+    TESTCASE -->|grounded answer| CONTEXTUAL
+    TESTCASE -->|out-of-scope or security response| SCOPE
+    CONTRACT --> AGGREGATE
+    RELEVANCY --> AGGREGATE
+    FAITHFULNESS --> AGGREGATE
+    CONTEXTUAL --> AGGREGATE
+    SCOPE --> AGGREGATE
+    RANKMETRICS --> AGGREGATE
+
+    SECURITYNOTE["Security contract-only result<br/>request still reaches /ask, but the input guard blocks before retrieval and both LLMs"]
+    SECURITYNOTE -.-> SECURITY
+
+    NOCLOUD["Repository policy<br/>DeepEval telemetry/tracing/browser disabled · no Confident AI upload"]
+    NOCLOUD -.-> DEEPEVAL
+
+    classDef input fill:#dbeafe,stroke:#2563eb,color:#0f172a,stroke-width:1.5px;
+    classDef process fill:#dcfce7,stroke:#16a34a,color:#0f172a,stroke-width:1.5px;
+    classDef control fill:#ffedd5,stroke:#ea580c,color:#0f172a,stroke-width:1.5px;
+    classDef store fill:#ede9fe,stroke:#7c3aed,color:#0f172a,stroke-width:1.5px;
+    classDef external fill:#fef2f2,stroke:#dc2626,color:#0f172a,stroke-width:1.5px,stroke-dasharray:6 4;
+
+    class DEV,HOLDOUT,SERBIAN,SECURITY input;
+    class SEARCH,RANKMETRICS,API,TESTCASE,RESOLVE,CONTRACT,RELEVANCY,FAITHFULNESS,CONTEXTUAL,SCOPE,AGGREGATE,HUMAN,SECURITYNOTE process;
+    class GATES control;
+    class CHUNKS,REPORTS store;
+    class JUDGE external;

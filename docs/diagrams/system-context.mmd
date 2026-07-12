@@ -1,0 +1,41 @@
+flowchart LR
+    accTitle: Enterprise Knowledge Assistant system context
+    accDescr: Employees and knowledge owners interact with the assistant, which uses local artifacts and configured embedding, vector, generation, and evaluation services.
+
+    EMPLOYEE(["Employee<br/>asks IT and security questions"])
+    OPERATOR(["Knowledge owner / evaluator<br/>curates corpus · runs benchmarks · reviews evidence"])
+
+    subgraph SYSTEM["Enterprise Knowledge Assistant"]
+        UI["Streamlit experience<br/>chat · conversation navigation · source/feedback modals"]
+        SERVICE["FastAPI + chat-first RAG service<br/>memory · retrieval · grounding · streaming · citations"]
+        EVALUATION["Evaluation runner<br/>deterministic retrieval + DeepEval"]
+        LOCAL[("Operator-controlled local state<br/>PDFs · chunks · SQLite · reports")]
+
+        UI <--> SERVICE
+        SERVICE <--> LOCAL
+        EVALUATION <--> LOCAL
+        EVALUATION --> SERVICE
+    end
+
+    EMBEDDINGS["Configured embeddings service<br/>receives document/query text"]
+    VECTOR[("Qdrant service<br/>stores and searches vectors + metadata")]
+    GENERATION["Configured OpenAI-compatible LLM<br/>receives current prompt and selected evidence"]
+    JUDGE["Approved evaluation judge<br/>receives test case + answer + selected context"]
+
+    EMPLOYEE -->|HTTP / SSE| UI
+    OPERATOR -->|curates · configures · evaluates| SYSTEM
+    SERVICE -.->|vector and hybrid modes| EMBEDDINGS
+    EMBEDDINGS --> VECTOR
+    SERVICE -.->|vector search| VECTOR
+    SERVICE -.->|grounded chat generation| GENERATION
+    EVALUATION -.->|semantic metrics only after approval| JUDGE
+
+    classDef actor fill:#0f172a,stroke:#0f172a,color:#ffffff,stroke-width:2px;
+    classDef app fill:#dbeafe,stroke:#2563eb,color:#0f172a,stroke-width:1.5px;
+    classDef store fill:#ede9fe,stroke:#7c3aed,color:#0f172a,stroke-width:1.5px;
+    classDef external fill:#fef2f2,stroke:#dc2626,color:#0f172a,stroke-width:1.5px,stroke-dasharray:6 4;
+
+    class EMPLOYEE,OPERATOR actor;
+    class UI,SERVICE,EVALUATION app;
+    class LOCAL,VECTOR store;
+    class EMBEDDINGS,GENERATION,JUDGE external;

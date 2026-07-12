@@ -1,0 +1,72 @@
+flowchart TB
+    accTitle: Conversation memory and compaction lifecycle
+    accDescr: Full messages, summary checkpoints, and expiring dialogue state are assembled for a prompt, finalized atomically, and compacted in a best-effort revisioned background step.
+
+    subgraph PERSISTED["SQLite · full durable conversation remains intact"]
+        CONVERSATION[("conversation<br/>id · title · timestamps")]
+        MESSAGES[("messages<br/>chronological user / assistant roles")]
+        SUMMARY[("summary checkpoint<br/>JSON · revision · summarized_message_count")]
+        STATE[("dialogue state<br/>allowlisted task · fields · expiry · revision")]
+        RUNS[("ask runs<br/>status · citations · timing · model metadata")]
+    end
+
+    subgraph READ["Request-time memory assembly"]
+        LOAD["Load summary checkpoint"]
+        TAIL["Load messages after summarized_message_count"]
+        STATELOAD["Deserialize state through server allowlists<br/>reject expired or malformed control data"]
+        CONTEXT["Prompt memory<br/>summary role + native user/assistant tail"]
+        RESOLVE["Dialogue resolver<br/>fresh domain check · follow-up query · allowlisted fact extraction"]
+        PROMPT["Current prompt<br/>memory is delimited, untrusted, and non-citable"]
+    end
+
+    subgraph COMPLETE["Successful turn boundary"]
+        RESULT["Authoritative final answer<br/>final citations + state proposal"]
+        TX{"Atomic finalization transaction"}
+        COMMITTED["Exactly one run + original user message<br/>+ final assistant message + state CAS"]
+        COUNT{"15 unsummarized completed messages?"}
+    end
+
+    subgraph COMPACT["Best-effort background compaction"]
+        PAIRS["Read only complete user/assistant pairs"]
+        PRESERVE["Preserve newest completed pair verbatim"]
+        BUILD["Deterministic bounded JSON summary<br/>strip stale citation markers · max 20 turns / 8000 chars"]
+        SUMMARYCAS{"Write next checkpoint with expected revision"}
+        RETRY["Conflict or failure<br/>keep completed chat; retry on a later pass"]
+    end
+
+    CONVERSATION --> MESSAGES
+    MESSAGES --> TAIL
+    SUMMARY --> LOAD
+    STATE --> STATELOAD
+    LOAD --> CONTEXT
+    TAIL --> CONTEXT
+    STATELOAD --> RESOLVE
+    CONTEXT --> PROMPT
+    RESOLVE --> PROMPT
+    PROMPT --> RESULT --> TX
+    TX -->|commit| COMMITTED
+    TX -->|revision conflict| RETRY
+    COMMITTED --> RUNS
+    COMMITTED --> MESSAGES
+    COMMITTED --> STATE
+    COMMITTED --> COUNT
+    COUNT -->|no| MESSAGES
+    COUNT -->|yes, after response| PAIRS --> PRESERVE --> BUILD --> SUMMARYCAS
+    SUMMARYCAS -->|CAS success| SUMMARY
+    SUMMARYCAS -->|conflict| RETRY
+    RETRY -.->|future completed turn| COUNT
+
+    FAILED["Provider failure or client cancellation before final<br/>no successful pair · no dialogue-state transition"]
+    PROMPT -.->|provider failure or cancellation| FAILED
+
+    classDef app fill:#dbeafe,stroke:#2563eb,color:#0f172a,stroke-width:1.5px;
+    classDef process fill:#dcfce7,stroke:#16a34a,color:#0f172a,stroke-width:1.5px;
+    classDef control fill:#ffedd5,stroke:#ea580c,color:#0f172a,stroke-width:1.5px;
+    classDef store fill:#ede9fe,stroke:#7c3aed,color:#0f172a,stroke-width:1.5px;
+    classDef failure fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d,stroke-width:2px;
+
+    class LOAD,TAIL,STATELOAD,CONTEXT,RESOLVE,PROMPT,RESULT,COMMITTED app;
+    class PAIRS,PRESERVE,BUILD process;
+    class TX,COUNT,SUMMARYCAS control;
+    class CONVERSATION,MESSAGES,SUMMARY,STATE,RUNS store;
+    class RETRY,FAILED failure;

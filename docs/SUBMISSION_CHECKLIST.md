@@ -35,7 +35,8 @@ Evidence:
 ### Latest executed verification checkpoint
 
 - [x] The complete isolated test suite was executed after the chat/memory/streaming,
-  Serbian retrieval/security, and DeepEval changes: **391 tests passed**.
+  Serbian retrieval/security, DeepEval, and complete architecture-diagram changes:
+  **392 tests passed**.
 - [x] `.venv/bin/python -m compileall -q src app tests` was executed at the same final-run checkpoint and passed.
 
 These are real executed checkpoints, not live-service evidence. The final offline script, documentation/link validation, whitespace check, strict report parsing, and runtime-database index-hygiene checks below also passed on the release tree.
@@ -72,7 +73,8 @@ QUERY_EMBEDDING_CACHE_PATH=/tmp/comtrade-release-query-cache.jsonl \
 ```
 
 - [x] Final full `pytest` suite passes after the chat-first, non-destructive
-  finalization, Serbian retrieval/security, and DeepEval changes: **391 tests passed**.
+  finalization, Serbian retrieval/security, DeepEval, and architecture-diagram changes:
+  **392 tests passed**.
 - [x] The 11-question Serbian Latin/Cyrillic supported-only lexical development
   smoke passed with Hit@1, Hit@3, Hit@5, and MRR `1.0000`; it is explicitly not
   presented as a Serbian holdout or answer-quality benchmark.
@@ -83,7 +85,7 @@ QUERY_EMBEDDING_CACHE_PATH=/tmp/comtrade-release-query-cache.jsonl \
 - [x] Report JSON files parse with strict JSON and contain no `NaN`/`Infinity` values.
 - [x] The local runtime SQLite file remained unchanged within the validation session and no tracked runtime files were created.
 
-The final offline verifier completed with **391 passed**, compileall passed, the
+The final offline verifier completed with **392 passed**, compileall passed, the
 fresh development lexical strict gate passed, and `git diff --check` passed. Its
 temporary retrieval report was written only under `/tmp`. Live checks are recorded
 separately below.
@@ -240,13 +242,17 @@ Do not run `git push` or create a tag during review. Inspection of remotes does 
 ## Documentation and defense package
 
 - [x] README links to architecture, knowledge preparation, evaluation, demo, defense, and checklist documents.
+- [x] The diagram gallery contains eight canonical Mermaid sources and eight rendered,
+  accessible SVGs covering context, components, ingestion, online flow, memory,
+  evaluation, and trust boundaries.
 - [x] Architecture documentation distinguishes components, runtime flow, data flow, and deployment boundaries.
 - [x] Knowledge-preparation documentation distinguishes public from synthetic internal sources and records chunking/metadata behavior.
 - [x] Evaluation documentation states supported-only denominators and separates retrieval from answer claims.
 - [x] The demo script includes exact supported, two-turn malware, follow-up, and refusal questions plus dependency recovery paths, and labels the malware regression as automated rather than live.
 - [x] The defense guide explains safe dialogue state, injection/domain-switch controls, clarification/refusal outcomes, atomic streaming semantics, score semantics, observed metrics, failed gates, and limitations.
 - [x] This checklist separates completed evidence from incomplete live evidence.
-- [x] Mermaid sources and the rendered SVG agree with the implemented system; the SVG also parses as valid XML.
+- [x] Every Mermaid source has a same-named rendered SVG; automated tests validate
+  the complete pair set, XML, accessibility title/description, and pinned renderer.
 - [x] The final documentation does not call synthetic internal content real policy or call lexical/RRF scores confidence probabilities.
 
 ## Final release decision

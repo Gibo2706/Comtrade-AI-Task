@@ -14,6 +14,10 @@ Do not use retrieval metrics as evidence of answer correctness or refusal
 quality. See [Evaluation Results](EVALUATION_RESULTS.md) for the current measured
 release snapshot.
 
+The rendered [evaluation pipeline](assets/evaluation-pipeline.svg) shows which
+datasets, dependencies, denominators, semantic metrics, deterministic contracts, and
+human review steps belong to each mode.
+
 ## Datasets and split policy
 
 The canonical datasets are:

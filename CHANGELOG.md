@@ -2,6 +2,13 @@
 
 ## Unreleased — 2026-07-13
 
+- Rebuilt the complete architecture visual package as eight canonical Mermaid/SVG
+  pairs: overview, system context, component map, offline knowledge preparation,
+  online RAG sequence, conversation-memory lifecycle, evaluation pipeline, and
+  security/trust boundaries. Added one shared accessible theme, a pinned Mermaid CLI
+  renderer, a diagram gallery, presentation order, and source/render integrity tests.
+  The complete offline release gate now passes **392 tests**.
+
 - Integrated and pinned DeepEval `4.1.0` as the primary semantic answer-quality
   framework.
   Supported RAG cases use Answer Relevancy, Faithfulness, and Contextual Relevancy;

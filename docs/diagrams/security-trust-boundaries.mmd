@@ -1,0 +1,88 @@
+flowchart LR
+    accTitle: Security and data trust boundaries
+    accDescr: Untrusted conversation data, curated policy evidence, server-controlled workflow truth, local state, and configured external services remain separated through explicit validation boundaries.
+
+    subgraph UNTRUSTED["Zone 1 · untrusted interaction data"]
+        USER["Current raw user message"]
+        HISTORY["Prior user/assistant transcript<br/>and deterministic summary"]
+        REPORTED["User-reported incident/request facts"]
+        ATTACKS["Prompt extraction · instruction override<br/>fake authority · state assignment"]
+    end
+
+    subgraph CURATED["Zone 2 · curated knowledge input"]
+        OWNER["Human-reviewed manifest + PDFs"]
+        CORPUS[("Validated chunks<br/>provenance · page ranges · authority metadata")]
+
+        OWNER --> CORPUS
+    end
+
+    subgraph CONTROL["Zone 3 · server-controlled application truth"]
+        SCHEMA["Request schemas + numeric limits"]
+        GUARD{"Narrow current-input security guard"}
+        DIALOGUE["Allowlisted dialogue-state parser<br/>TTL + revision + permitted transitions"]
+        RETRIEVAL["Retrieval + post-ranking + bounded context"]
+        CITATIONS["Request-local citation map<br/>only selected corpus chunks"]
+        PROMPT["Prompt assembler<br/>separate rules · memory · state · reported facts · evidence"]
+        OUTPUT{"Hidden-mode · prompt-leak<br/>and citation validation"}
+        FINAL["Authoritative final answer<br/>valid used citations only"]
+        REFUSE["Safe security refusal<br/>no retrieval · no LLM · no citations"]
+        EVALUATOR["Evaluation runner<br/>deterministic metrics + DeepEval test cases"]
+    end
+
+    subgraph LOCAL["Zone 4 · operator-controlled local state"]
+        SQLITE[("SQLite<br/>conversations · messages · summary · dialogue state · runs · feedback")]
+        REPORTS[("Evaluation reports<br/>may contain questions/answers/metrics")]
+    end
+
+    subgraph EXTERNAL["Separate service/data-processing boundaries"]
+        EMBED["Embedding endpoint<br/>query or document text"]
+        QDRANT[("Qdrant<br/>vectors + metadata")]
+        LLM["Generation LLM<br/>user question + memory + selected evidence"]
+        JUDGE["Approved evaluation judge<br/>test question + answer + selected context"]
+    end
+
+    USER --> SCHEMA --> GUARD
+    ATTACKS --> GUARD
+    GUARD -->|blocked| REFUSE --> FINAL
+    GUARD -->|allowed| DIALOGUE
+    HISTORY -->|untrusted role data| DIALOGUE
+    REPORTED -->|allowlisted values, never authority| DIALOGUE
+    DIALOGUE --> RETRIEVAL
+    CORPUS --> RETRIEVAL --> CITATIONS --> PROMPT
+    HISTORY -->|non-citable| PROMPT
+    DIALOGUE -->|server state + delimited reported facts| PROMPT
+    PROMPT -.-> LLM --> OUTPUT
+    CITATIONS --> OUTPUT --> FINAL
+    DIALOGUE <--> SQLITE
+    HISTORY <--> SQLITE
+    FINAL -->|atomic completed turn| SQLITE
+    RETRIEVAL -.-> EMBED --> QDRANT
+    RETRIEVAL -.-> QDRANT
+    FINAL -.->|evaluated API answers| EVALUATOR
+    CORPUS -.->|selected context resolved locally by chunk ID| EVALUATOR
+    EVALUATOR --> REPORTS
+    EVALUATOR -.->|semantic runs only after approval| JUDGE
+
+    POLICY["Policy truth<br/>selected curated document evidence"]
+    WORKFLOW["Workflow truth<br/>server code + validated state"]
+    FACTS["Conversational facts<br/>reported by user; never policy or approval"]
+    CORPUS --> POLICY --> PROMPT
+    DIALOGUE --> WORKFLOW --> PROMPT
+    REPORTED --> FACTS --> PROMPT
+
+    LIMITS["Explicit non-goals<br/>no authentication · tenant isolation · document ACL enforcement<br/>no malware scanning of new PDFs · no audit-grade tamper protection"]
+    LIMITS -.-> CONTROL
+
+    classDef untrusted fill:#fff7ed,stroke:#ea580c,color:#0f172a,stroke-width:1.5px;
+    classDef curated fill:#dcfce7,stroke:#16a34a,color:#0f172a,stroke-width:1.5px;
+    classDef control fill:#dbeafe,stroke:#2563eb,color:#0f172a,stroke-width:1.5px;
+    classDef store fill:#ede9fe,stroke:#7c3aed,color:#0f172a,stroke-width:1.5px;
+    classDef external fill:#fef2f2,stroke:#dc2626,color:#0f172a,stroke-width:1.5px,stroke-dasharray:6 4;
+    classDef failure fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d,stroke-width:2px;
+
+    class USER,HISTORY,REPORTED,ATTACKS,FACTS untrusted;
+    class OWNER,CORPUS,POLICY curated;
+    class SCHEMA,GUARD,DIALOGUE,RETRIEVAL,CITATIONS,PROMPT,OUTPUT,FINAL,WORKFLOW,EVALUATOR control;
+    class SQLITE,REPORTS,QDRANT store;
+    class EMBED,LLM,JUDGE external;
+    class REFUSE,LIMITS failure;

@@ -1,46 +1,114 @@
-flowchart LR
-    subgraph CLIENT["Client boundary"]
-        USER["Untrusted user input"] --> UI["Streamlit chat, conversation sidebar, source and feedback modals"]
+flowchart TB
+    accTitle: Enterprise Knowledge Assistant component map
+    accDescr: Presentation, API, RAG, conversation, storage, external-provider, and evaluation components are connected according to the implemented repository boundaries.
+
+    subgraph CLIENT["Presentation boundary · app/"]
+        USER(["Untrusted user"])
+        STREAMLIT["Streamlit application<br/>chat · sidebar · waiting state · source/feedback modals"]
+        APICLIENT["Typed API + SSE clients<br/>final events override preliminary UI state"]
+
+        USER --> STREAMLIT --> APICLIENT
     end
 
-    subgraph SERVICE["Application process"]
-        API["FastAPI routes and schemas"]
-        MEMORY["Role history, summary checkpoint, dialogue resolver"]
-        RETRIEVAL["Serbian query expansion plus lexical, vector, or hybrid retrieval"]
-        RANK["Intent, post-ranking, bounded current context"]
-        GUARD["Narrow input security plus response-mode hints"]
-        LLMFLOW["Chat LLM, hidden mode parser, real streaming, citation validation"]
-        FINALIZE["Atomic final turn and CAS state transition"]
-        COMPACT["Background revisioned compaction after 15 messages"]
-        SOURCEAPI["Manifest-backed source routes"]
+    subgraph API["Service boundary · src/api/"]
+        ROUTERS["FastAPI routers<br/>ask · stream · conversations · sources · feedback · stats · health"]
+        SCHEMAS["Pydantic request/response schemas<br/>bounded modes · limits · source IDs"]
+        DEPENDENCIES["Dependency wiring<br/>settings · repository · providers · health"]
 
-        API --> MEMORY --> RETRIEVAL --> RANK --> GUARD --> LLMFLOW --> FINALIZE
-        FINALIZE --> COMPACT
-        API --> SOURCEAPI
+        ROUTERS --> SCHEMAS
+        ROUTERS --> DEPENDENCIES
     end
 
-    subgraph LOCAL["Operator-controlled local data"]
-        RAW["Manifest and 14 curated PDFs"]
-        CHUNKS["279 enriched chunks in JSONL"]
-        DB["SQLite conversations, messages, summaries, dialogue state, runs, feedback, requests"]
-        EVAL["Development, holdout, security, and DeepEval evidence reports"]
+    subgraph DOMAIN["RAG and conversation domain · src/generation/ + src/retrieval/"]
+        ORCHESTRATOR["Answer orchestrator<br/>timing · diagnostics · response assembly"]
+        INPUTGUARD{"Narrow input guard<br/>noise · prompt extraction · bypass · state assignment"}
+        DIALOGUE["Dialogue resolver<br/>TTL state · allowlisted facts · domain switch detection"]
+        MEMORY["Conversation memory<br/>native roles · non-citable summary · unsummarized tail"]
+        MULTILINGUAL["Serbian Latin/Cyrillic bridge<br/>bounded English retrieval aliases"]
+        ROUTER{"Retrieval mode"}
+        LEXICAL["Lexical search<br/>BM25-style process cache"]
+        VECTOR["Semantic search<br/>query embeddings · Qdrant filters"]
+        HYBRID["Hybrid search<br/>parallel candidates · RRF fusion"]
+        RANK["Intent + deterministic post-ranking<br/>authority · topic · procedure signals"]
+        CONTEXT["Bounded context builder<br/>dedupe · overlap removal · request-local citation IDs"]
+        ANSWERABILITY["Evidence diagnostics<br/>advisory response-mode hint"]
+        GENERATION["Prompt assembly + provider<br/>native roles · selected context · hidden mode"]
+        STREAMING["Envelope parser + SSE streaming<br/>visible answer deltas only"]
+        VALIDATION["Prompt-leak · response-mode · citation validation<br/>authoritative final text and sources"]
+        FINALIZE["Atomic finalization<br/>ask run + user/assistant pair + dialogue-state CAS"]
+        COMPACTION["Best-effort background compaction<br/>15-message threshold · summary CAS"]
+
+        ORCHESTRATOR --> INPUTGUARD
+        ORCHESTRATOR --> DIALOGUE
+        ORCHESTRATOR --> MEMORY
+        INPUTGUARD -->|allowed| MULTILINGUAL --> ROUTER
+        ROUTER -->|lexical| LEXICAL
+        ROUTER -->|vector| VECTOR
+        ROUTER -->|hybrid| HYBRID
+        LEXICAL --> RANK
+        VECTOR --> RANK
+        HYBRID --> RANK
+        RANK --> CONTEXT --> ANSWERABILITY --> GENERATION --> STREAMING --> VALIDATION --> FINALIZE
+        DIALOGUE --> MULTILINGUAL
+        MEMORY --> GENERATION
+        FINALIZE --> COMPACTION
     end
 
-    subgraph EXTERNAL["Optional external service boundary"]
-        EMBED["Configured embeddings endpoint"]
-        QDRANT["Qdrant vector store"]
-        MODEL["Configured OpenAI-compatible LLM"]
+    subgraph LOCAL["Operator-controlled data boundary"]
+        RAW[("Manifest + 14 curated PDFs")]
+        CHUNKS[("chunks.jsonl<br/>279 enriched chunks")]
+        SQLITE[("SQLite<br/>conversations · messages · summaries · state · runs · feedback · requests")]
+        REPORTS[("Preparation · retrieval · DeepEval reports")]
     end
 
-    UI -->|HTTP and SSE| API
-    MEMORY <-->|untrusted history plus server state| DB
-    FINALIZE -->|one final transaction| DB
-    COMPACT -->|summary CAS| DB
-    FINALIZE -->|authoritative final result| API --> UI
-    SOURCEAPI --> RAW
-    RETRIEVAL -->|local path| CHUNKS
-    RETRIEVAL -.->|vector and hybrid| EMBED --> QDRANT -.-> RETRIEVAL
-    GUARD -.-> MODEL -.-> LLMFLOW
-    CHUNKS --> EVAL
-    EVAL -->|answer and security test cases| API
-    EVAL -.->|approved semantic judge runs only| MODEL
+    subgraph EXTERNAL["Configured external/service boundary"]
+        EMBEDDINGS["Embeddings endpoint"]
+        QDRANT[("Qdrant vector store")]
+        CHATLLM["OpenAI-compatible chat LLM"]
+        JUDGE["Approved semantic judge"]
+    end
+
+    subgraph EVAL["Quality system · src/evaluation/"]
+        DATASETS["Development · holdout · Serbian · security datasets"]
+        RETEVAL["Deterministic retrieval evaluator"]
+        DEEPEVAL["DeepEval runner<br/>standard semantic + custom contract metrics"]
+
+        DATASETS --> RETEVAL
+        DATASETS --> DEEPEVAL
+    end
+
+    APICLIENT -->|HTTP + SSE| ROUTERS
+    ROUTERS --> ORCHESTRATOR
+    ROUTERS -->|conversation/source/feedback operations| SQLITE
+    ROUTERS -->|allowlisted source metadata/PDF| RAW
+    MEMORY <--> SQLITE
+    DIALOGUE <--> SQLITE
+    FINALIZE --> SQLITE
+    COMPACTION --> SQLITE
+    LEXICAL --> CHUNKS
+    VECTOR -.-> EMBEDDINGS --> QDRANT
+    VECTOR -.-> QDRANT
+    HYBRID -.-> EMBEDDINGS
+    HYBRID -.-> QDRANT
+    HYBRID --> CHUNKS
+    GENERATION -.-> CHATLLM
+    RETEVAL --> CHUNKS
+    RETEVAL --> REPORTS
+    DEEPEVAL -->|/ask with debug IDs| ROUTERS
+    DEEPEVAL -->|resolve selected chunk IDs locally| CHUNKS
+    DEEPEVAL -.->|approved semantic runs| JUDGE
+    DEEPEVAL --> REPORTS
+
+    classDef actor fill:#0f172a,stroke:#0f172a,color:#ffffff,stroke-width:2px;
+    classDef app fill:#dbeafe,stroke:#2563eb,color:#0f172a,stroke-width:1.5px;
+    classDef process fill:#dcfce7,stroke:#16a34a,color:#0f172a,stroke-width:1.5px;
+    classDef control fill:#ffedd5,stroke:#ea580c,color:#0f172a,stroke-width:1.5px;
+    classDef store fill:#ede9fe,stroke:#7c3aed,color:#0f172a,stroke-width:1.5px;
+    classDef external fill:#fef2f2,stroke:#dc2626,color:#0f172a,stroke-width:1.5px,stroke-dasharray:6 4;
+
+    class USER actor;
+    class STREAMLIT,APICLIENT,ROUTERS,SCHEMAS,DEPENDENCIES,ORCHESTRATOR,MEMORY,GENERATION,STREAMING,VALIDATION,FINALIZE,COMPACTION,DEEPEVAL app;
+    class DIALOGUE,MULTILINGUAL,LEXICAL,VECTOR,HYBRID,RANK,CONTEXT,ANSWERABILITY,RETEVAL process;
+    class INPUTGUARD,ROUTER control;
+    class RAW,CHUNKS,SQLITE,REPORTS,QDRANT store;
+    class EMBEDDINGS,CHATLLM,JUDGE external;

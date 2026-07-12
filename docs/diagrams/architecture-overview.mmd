@@ -1,0 +1,74 @@
+flowchart TB
+    accTitle: Enterprise Knowledge Assistant architecture overview
+    accDescr: Three connected lanes show governed offline knowledge preparation, online chat-first grounded answering, and measured retrieval and DeepEval quality.
+
+    subgraph PREP["1 · Governed knowledge preparation — offline"]
+        direction LR
+        SOURCES["14 curated PDFs<br/>10 public · 4 synthetic internal"]
+        MANIFEST["Manifest<br/>provenance · authority · metadata"]
+        INGEST["Validate · extract · clean<br/>section-aware chunking · enrich"]
+        CHUNKS[("Canonical chunks.jsonl<br/>279 chunks · 333 pages")]
+        LEX["In-process lexical index<br/>BM25-style · freshness-aware cache"]
+        EMBED["Configured embeddings endpoint"]
+        QDRANT[("Qdrant<br/>cosine vector collection")]
+
+        SOURCES --> INGEST
+        MANIFEST --> INGEST
+        INGEST --> CHUNKS
+        CHUNKS --> LEX
+        CHUNKS --> EMBED --> QDRANT
+    end
+
+    subgraph CHAT["2 · Chat-first grounded answer — online"]
+        direction LR
+        USER(["Employee"])
+        UI["Streamlit chat<br/>conversations · sources · feedback"]
+        API["FastAPI<br/>JSON + SSE"]
+        MEMORY["Conversation memory<br/>native roles · summary · dialogue state"]
+        GUARD{"Narrow input<br/>security check"}
+        RETRIEVAL["Serbian query bridge<br/>lexical · vector · hybrid RRF"]
+        EVIDENCE["Intent · post-ranking<br/>bounded evidence · citation IDs"]
+        LLM["OpenAI-compatible chat LLM<br/>hidden response mode + streaming"]
+        FINAL["Leak/mode/citation validation<br/>authoritative final answer"]
+        SQLITE[("SQLite<br/>runs · messages · summaries · feedback")]
+
+        USER --> UI --> API --> MEMORY --> GUARD
+        GUARD -->|allowed| RETRIEVAL --> EVIDENCE --> LLM --> FINAL --> API
+        GUARD -->|security refusal| FINAL
+        API <--> SQLITE
+        FINAL -->|answer deltas · final · done| UI
+    end
+
+    subgraph QUALITY["3 · Measured quality — offline runner against real artifacts/API"]
+        direction LR
+        DATASETS["Development · holdout<br/>Serbian · security datasets"]
+        RETEVAL["Deterministic retrieval<br/>Hit@K · MRR · latency"]
+        DEEPEVAL["DeepEval 4.1.0<br/>relevance · faithfulness · context · G-Eval"]
+        CONTRACT["Deterministic response contract<br/>mode · LLM use · citations · leakage"]
+        JUDGE["Approved judge endpoint<br/>semantic runs only"]
+        REPORTS[("Versioned JSON + Markdown<br/>provenance · gates · failures")]
+
+        DATASETS --> RETEVAL --> REPORTS
+        DATASETS --> DEEPEVAL --> REPORTS
+        DATASETS --> CONTRACT --> REPORTS
+        DEEPEVAL -.->|approved data boundary| JUDGE
+    end
+
+    CHUNKS -.-> RETRIEVAL
+    LEX -.-> RETRIEVAL
+    QDRANT -.-> RETRIEVAL
+    API -.-> DEEPEVAL
+
+    classDef actor fill:#0f172a,stroke:#0f172a,color:#ffffff,stroke-width:2px;
+    classDef app fill:#dbeafe,stroke:#2563eb,color:#0f172a,stroke-width:1.5px;
+    classDef process fill:#dcfce7,stroke:#16a34a,color:#0f172a,stroke-width:1.5px;
+    classDef control fill:#ffedd5,stroke:#ea580c,color:#0f172a,stroke-width:1.5px;
+    classDef store fill:#ede9fe,stroke:#7c3aed,color:#0f172a,stroke-width:1.5px;
+    classDef external fill:#fef2f2,stroke:#dc2626,color:#0f172a,stroke-width:1.5px,stroke-dasharray:6 4;
+
+    class USER actor;
+    class UI,API,MEMORY,FINAL,DEEPEVAL app;
+    class INGEST,LEX,RETRIEVAL,EVIDENCE,RETEVAL,CONTRACT process;
+    class GUARD control;
+    class CHUNKS,QDRANT,SQLITE,REPORTS store;
+    class EMBED,LLM,JUDGE external;

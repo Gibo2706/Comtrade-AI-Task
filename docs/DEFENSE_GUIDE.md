@@ -39,6 +39,19 @@ submit incidents, create tickets, grant access, send messages, or execute tools.
 
 ## Architecture and decision rationale
 
+The [diagram gallery](DIAGRAMS.md) provides a deliberate defense order:
+
+1. architecture overview for the three execution paths;
+2. system context for users, local state, and external processors;
+3. offline pipeline for knowledge preparation;
+4. online sequence for one request and its error/cancellation semantics;
+5. evaluation pipeline for denominators, DeepEval, gates, and human review;
+6. memory and security views when those topics are challenged;
+7. component map only for code-level navigation.
+
+This avoids presenting one unreadable “everything diagram” while keeping every
+implemented subsystem traceable to a rendered view.
+
 ### Knowledge preparation
 
 The manifest is the document inventory and `data/processed/chunks.jsonl` is the canonical processed knowledge base. The recorded ingestion artifact contains 14 documents, 333 pages, and 279 chunks with no failed documents or missing required metadata. Ten documents are public; four are explicitly labeled `synthetic_internal`.

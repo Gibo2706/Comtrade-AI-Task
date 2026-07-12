@@ -6,6 +6,10 @@ The offline knowledge pipeline converts a small, curated PDF corpus into a valid
 
 The pipeline is intentionally separate from question answering. It does not call the answer LLM, create conversations, or write application records.
 
+See the rendered [offline knowledge preparation
+diagram](assets/offline-knowledge-pipeline.svg) and its surrounding explanation in the
+[diagram gallery](DIAGRAMS.md#4-offline-knowledge-preparation).
+
 ## Current corpus snapshot
 
 The checked-in ingestion report at `data/processed/ingestion_report.json` records the following corpus:
