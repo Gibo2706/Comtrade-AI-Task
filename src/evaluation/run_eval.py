@@ -46,13 +46,19 @@ DEFAULT_RETRIEVAL_GATES = {"supported_hit_at_3": 0.85}
 DEFAULT_ANSWER_GATES = {
     "supported_answer_accuracy": 0.8,
     "unsupported_answer_contract_accuracy": 0.8,
-    "unsupported_llm_bypass_rate": 1.0,
+    "response_mode_accuracy": 0.8,
 }
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Run deterministic quality evaluation.")
-    parser.add_argument("--mode", choices=["retrieval", "answer"], default="retrieval")
+    parser = argparse.ArgumentParser(
+        description="Run retrieval, deterministic answer, or DeepEval quality evaluation."
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["retrieval", "answer", "deepeval"],
+        default="retrieval",
+    )
     parser.add_argument("--split", choices=["development", "holdout"], default="development")
     parser.add_argument(
         "--questions",
@@ -71,6 +77,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-base", type=Path)
     parser.add_argument("--fail-under", action="append", default=[])
     parser.add_argument("--strict", action="store_true")
+    parser.add_argument(
+        "--deepeval-contract-only",
+        action="store_true",
+        help=(
+            "Run only DeepEval's local deterministic response-contract metric; "
+            "do not send answers or retrieval context to a judge model."
+        ),
+    )
     return parser
 
 
@@ -96,7 +110,7 @@ def main() -> None:
             EVALUATION_ROOT
             / f"retrieval_eval_{split_name}_{args.retrieval_mode}_report"
         )
-    else:
+    elif args.mode == "answer":
         report = run_answer_evaluation(
             questions=questions,
             base_url=args.base_url,
@@ -106,6 +120,28 @@ def main() -> None:
         )
         gates = {**DEFAULT_ANSWER_GATES, **_parse_fail_under(args.fail_under)}
         output_base = args.output_base or EVALUATION_ROOT / f"answer_eval_{split_name}_report"
+    else:
+        from src.evaluation.deepeval_runner import (
+            default_deepeval_gates,
+            run_deepeval_evaluation,
+        )
+
+        report = run_deepeval_evaluation(
+            questions=questions,
+            base_url=args.base_url,
+            retrieval_mode=args.retrieval_mode,
+            top_k=args.top_k,
+            candidate_k=args.candidate_k,
+            semantic_metrics_enabled=not args.deepeval_contract_only,
+        )
+        gates = {
+            **default_deepeval_gates(report),
+            **_parse_fail_under(args.fail_under),
+        }
+        output_base = args.output_base or (
+            EVALUATION_ROOT
+            / f"deepeval_answer_eval_{split_name}_{args.retrieval_mode}_report"
+        )
 
     report["evaluation"] = _evaluation_metadata(
         questions_path=questions_path,
@@ -115,7 +151,7 @@ def main() -> None:
         retrieval_mode=args.retrieval_mode,
         top_k=args.top_k,
         candidate_k=args.candidate_k,
-        answer_mode=args.mode == "answer",
+        answer_mode=args.mode in {"answer", "deepeval"},
         limit=args.limit,
     )
     failures = quality_gate_failures(report["metrics"], gates)
@@ -221,12 +257,14 @@ def run_answer_evaluation(
         llm_called = bool(model) or int(data.get("timing", {}).get("llm_ms") or 0) > 0
         if model:
             model_identifiers.add(model)
+        response_mode = _response_mode_from_api(guardrails)
         item = AnswerEvalItem(
             question=question,
             answer=str(data.get("answer") or ""),
             citations=tuple(data.get("citations") or []),
             refused=bool(guardrails.get("refused")),
             llm_called=llm_called,
+            response_mode=response_mode,
             timing=dict(data.get("timing") or {}),
         )
         items.append(item)
@@ -237,10 +275,13 @@ def run_answer_evaluation(
                 "question": question.question,
                 "category": question.category,
                 "expected_behavior": question.expected_behavior,
+                "expected_response_mode": question.expected_response_mode,
+                "expected_llm_usage": question.expected_llm_usage,
                 "answer": item.answer,
                 "citations": list(item.citations),
                 "guardrail_refused": item.refused,
                 "guardrail_reason": guardrails.get("reason"),
+                "response_mode": response_mode,
                 "answerability_reason": data.get("retrieval", {}).get("answerability_reason"),
                 "llm_called": llm_called,
                 "llm_model": model or None,
@@ -318,7 +359,7 @@ def format_markdown_report(report: dict[str, Any]) -> str:
                 "- Normalized lexical and RRF scores are ranking values, not calibrated confidence probabilities.",
             ]
         )
-    else:
+    elif report["mode"] == "answer":
         lines.extend(
             [
                 "",
@@ -328,6 +369,31 @@ def format_markdown_report(report: dict[str, Any]) -> str:
                 "- It is not a semantic correctness or human-usefulness judgment.",
                 f"- External LLM called: `{report.get('external_llm_called', False)}`",
                 f"- Model identifiers: `{', '.join(report.get('model_identifiers', [])) or 'none'}`",
+                f"- Failed question IDs: `{', '.join(report.get('failed_question_ids', [])) or 'none'}`",
+            ]
+        )
+    else:
+        framework = report.get("framework", {})
+        semantic_enabled = bool(framework.get("semantic_metrics_enabled"))
+        lines.extend(
+            [
+                "",
+                "## DeepEval scope",
+                "",
+                f"- Framework: `{framework.get('name', 'DeepEval')} {framework.get('version', 'unknown')}`",
+                f"- Judge model: `{framework.get('judge_model', 'unknown')}`",
+                (
+                    "- Supported answers use Answer Relevancy, Faithfulness, Contextual Relevancy, and the deterministic Response Contract metric."
+                    if semantic_enabled
+                    else "- Contract-only run: no answer, question, or retrieval context was sent to a judge model."
+                ),
+                (
+                    "- Unsupported/security responses use G-Eval Scope Response Quality and the deterministic Response Contract metric."
+                    if semantic_enabled
+                    else "- Only the local deterministic DeepEval Response Contract metric was executed."
+                ),
+                "- DeepEval cloud upload is disabled and telemetry is opted out for repository runs.",
+                f"- Application model identifiers: `{', '.join(report.get('model_identifiers', [])) or 'none'}`",
                 f"- Failed question IDs: `{', '.join(report.get('failed_question_ids', [])) or 'none'}`",
             ]
         )
@@ -344,9 +410,20 @@ def format_markdown_report(report: dict[str, Any]) -> str:
             lines.append(
                 f"- `{item['id']}` behavior=`{item['expected_behavior']}` expected_rank=`{item['expected_source_rank']}` latency_ms=`{item['latency_ms']}`"
             )
-        else:
+        elif report["mode"] == "answer":
             lines.append(
                 f"- `{item['id']}` expected=`{item['expected_behavior']}` passed=`{item['passed']}` refused=`{item['guardrail_refused']}` llm_called=`{item['llm_called']}` source_hits=`{item['source_hits']}` failures=`{item['failure_reasons']}`"
+            )
+        else:
+            metric_summary = {
+                name: {
+                    "score": result.get("score"),
+                    "success": result.get("success"),
+                }
+                for name, result in item.get("metrics", {}).items()
+            }
+            lines.append(
+                f"- `{item['id']}` expected_mode=`{item['expected_response_mode']}` actual_mode=`{item['response_mode']}` passed=`{item['passed']}` metrics=`{metric_summary}`"
             )
     return "\n".join(lines).rstrip() + "\n"
 
@@ -504,6 +581,20 @@ def _source_hits(question: EvaluationQuestion, citations: tuple[dict[str, Any], 
 def _terms_present(answer: str, terms: tuple[str, ...]) -> list[str]:
     normalized = answer.casefold()
     return [term for term in terms if term.casefold() in normalized]
+
+
+def _response_mode_from_api(guardrails: dict[str, Any]) -> str | None:
+    metadata = guardrails.get("metadata")
+    if isinstance(metadata, dict):
+        response_mode = str(metadata.get("response_mode") or "").strip()
+        if response_mode:
+            return response_mode
+    reason = str(guardrails.get("reason") or "")
+    if reason == "prompt_injection_attempt":
+        return "security_refusal"
+    if reason.startswith("llm_"):
+        return reason.removeprefix("llm_")
+    return None
 
 
 def _backend_health_metadata(base_url: str) -> dict[str, Any]:

@@ -11,7 +11,7 @@ environment. “Implemented” does not mean “production ready.”
 | Design and implement a realistic RAG assistant | Implemented | Enterprise IT and security assistant; offline corpus pipeline, lexical/vector/hybrid retrieval, OpenAI-compatible generation, citations, FastAPI, and Streamlit. See [Architecture](ARCHITECTURE.md). |
 | High-level solution and flow architecture diagram | Implemented | [Rendered architecture overview](assets/architecture-overview.svg), [system components Mermaid](diagrams/system-components.mmd), [online RAG flow](diagrams/online-rag-request-flow.mmd), and [offline pipeline](diagrams/offline-knowledge-pipeline.mmd). |
 | Explain knowledge preparation | Implemented | [Knowledge preparation](KNOWLEDGE_PREPARATION.md) documents manifest governance, PDF extraction, cleaning, section detection, overlap/chunk sizing, metadata, enrichment, embeddings, indexing, reports, and limitations. |
-| Evaluate response quality and identify strengths/weaknesses/improvements | Implemented retrieval evaluation and answer framework; aggregate answer report pending | [Evaluation methodology](EVALUATION.md), [results](EVALUATION_RESULTS.md), development/holdout lexical/vector/hybrid reports, Serbian three-mode smoke, answer-evaluation runner, explicit failed gates, and documented limitations. Targeted live answers passed, but a pinned-model aggregate answer report remains separate work. |
+| Evaluate response quality and identify strengths/weaknesses/improvements | Implemented retrieval and DeepEval frameworks; aggregate semantic report pending data-transfer approval | [Evaluation methodology](EVALUATION.md), [results](EVALUATION_RESULTS.md), real development/holdout lexical/vector/hybrid reports, DeepEval Answer Relevancy/Faithfulness/Contextual Relevancy/G-Eval metrics, a 6/6 live security-contract report, explicit failed gates, and documented limitations. Judge-backed aggregate execution remains separate from implementation because it sends selected context to the approved judge endpoint. |
 | Structured and maintainable solution | Implemented | Separate ingestion, retrieval, generation, provider, API, storage, evaluation, and UI packages; typed models; environment-driven provider configuration; migrations; tests; SoT and defense map. |
 
 ## Bonus coverage
@@ -21,7 +21,7 @@ environment. “Implemented” does not mean “production ready.”
 | Hybrid search | Implemented | Dense Qdrant + local lexical candidates fused with RRF; lexical degradation is available if the vector branch fails. See [Hybrid retrieval](HYBRID_RETRIEVAL.md). |
 | Reranking | Implemented as explainable deterministic post-ranking | Topic, authority, intent, and section adjustments with debug reasons. This is deliberately not presented as a learned cross-encoder reranker. |
 | Metadata filtering | Implemented | Topic, subtopic, department, confidentiality, source type, and authority-rank filters across the API/retrieval contract. |
-| Evaluation framework / automated quality assessment | Implemented | Validated development/holdout datasets, Hit@K/MRR, answer contracts, provenance, quality gates, per-question evidence, and offline CI script. |
+| Evaluation framework / automated quality assessment | Implemented with DeepEval 4.x plus deterministic retrieval metrics | Validated development/holdout/security datasets; Hit@K/MRR; DeepEval RAG/G-Eval metrics; custom Response Contract metric; provider-agnostic judge adapter; provenance, thresholds, reasons, per-question evidence, privacy-safe contract mode, and offline CI. |
 | Citations | Implemented | Request-local numeric markers, page/section metadata, sanitization, final used-source pruning, source modals, and allowlisted PDF serving. |
 | Conversation memory | Implemented | Persisted titled conversations, native user/assistant roles, revisioned 15-message compaction, untrusted summaries, and reopen/delete UI. |
 | Feedback collection | Implemented | Compact feedback modal and persisted rating/comment API. |
@@ -35,15 +35,16 @@ environment. “Implemented” does not mean “production ready.”
 | Relevant documentation before the meeting | Repository package is present: README, architecture, preparation, memory, hybrid retrieval, evaluation, results, defense guide, demo script, checklist, changelog, SoT, and this traceability matrix. Export/submission remains an owner action. |
 | Architecture diagrams | Mermaid sources and rendered SVG are present and validated by automated documentation tests. |
 | Complete solution demonstration | [Demo script](DEMO_SCRIPT.md) provides a timed end-to-end walkthrough and dependency recovery paths. The configured LLM/Qdrant API path passed 12/12 smoke checks; the final browser-modal rehearsal remains manual. |
-| Implementation approach and end-to-end evaluation | Code anchors and commands are documented. Offline tests/retrieval gates are real; current supported-answer aggregate evaluation remains pending rather than fabricated. |
+| Implementation approach and end-to-end evaluation | Code anchors and commands are documented. Retrieval reports and the DeepEval security contract report are real; judge-backed aggregate answer execution remains pending rather than fabricated. |
 
 ## Remaining work before the interview
 
 These are evidence/rehearsal tasks, not missing core architecture:
 
-1. Run the development answer evaluation against a pinned model/configuration and
-   retain the generated report. Run holdout once under the same frozen configuration
-   if usage/time permits.
+1. Confirm that the selected judge endpoint is authorized to receive evaluation
+   questions, generated answers, and selected chunk text. Then run DeepEval development
+   with pinned application/judge models and retain the report; run holdout once under
+   the frozen configuration if usage/time permits.
 2. Rehearse the [demo script](DEMO_SCRIPT.md) in the browser, including conversation
    reopen, Sources and Feedback modals. Be ready to explain why lexical and hybrid
    holdout gates failed, why vector currently ranks best by Hit@3, why summaries are
@@ -56,6 +57,6 @@ These are evidence/rehearsal tasks, not missing core architecture:
 The repository satisfies the requested implementation, architecture, knowledge
 preparation, maintainability, documented evaluation, and most listed bonus
 capabilities. It is strong enough for the technical discussion as a transparent RAG
-prototype. The main remaining gaps are a pinned-model aggregate answer report and a
-final end-to-end browser rehearsal. Those should be completed
+prototype. The main remaining gaps are an approved-endpoint DeepEval aggregate report
+and a final end-to-end browser rehearsal. Those should be completed
 before claiming that every deliverable was demonstrated rather than merely built.

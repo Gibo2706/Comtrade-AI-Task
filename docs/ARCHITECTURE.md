@@ -33,7 +33,7 @@ The online path never ingests or rewrites the corpus. The offline path does not 
 | Ingestion (`src/ingestion/`) | Manifest validation, PDF extraction, cleaning, section detection, chunking, metadata enrichment, and reports | Reads `data/raw/`; writes `data/processed/` |
 | Vector indexing (`src/vectorstore/`, `src/embeddings/`) | Embeds chunks and upserts their payloads and vectors | Requires the external embeddings API and a reachable Qdrant collection |
 | Application storage (`src/storage/`) | Conversations, messages, revisioned summaries/dialogue state, ask runs, feedback, and request records | Local SQLite selected by `API_DATABASE_PATH`; completed conversation turns and state transitions are atomic |
-| Evaluation (`src/evaluation/`) | Development and holdout retrieval/answer evaluation with provenance and quality gates | Retrieval evaluation can run without the LLM; answer evaluation calls a running API |
+| Evaluation (`src/evaluation/`) | Deterministic retrieval metrics plus DeepEval RAG/G-Eval and custom response-contract metrics with provenance and quality gates | Retrieval evaluation is offline; DeepEval calls a running API and, unless contract-only, an approved judge endpoint |
 
 ## Offline knowledge pipeline
 
@@ -245,14 +245,14 @@ Lexical retrieval provides a local retrieval path, but a supported answer still 
 - The corpus is a curated snapshot; there is no scheduler, connector, change approval workflow, automatic freshness check, deletion propagation, or incremental indexing protocol.
 - PDF extraction is text-based. OCR, scanned-document recovery, table reconstruction, and rich layout preservation are not implemented.
 - Answerability is deterministic and explainable but heuristic; it is not a trained semantic classifier.
-- Retrieval evaluation measures ranking and source coverage, not factual correctness. Answer evaluation uses deterministic rubric proxies and refusal/citation checks, not human adjudication.
+- Retrieval evaluation measures ranking/source coverage. DeepEval adds judge-backed relevance and faithfulness, while exact citation/security invariants remain deterministic. Neither replaces human adjudication.
 - SQLite is appropriate for the demo, not a horizontally scaled multi-worker deployment without additional design work.
 - Dialogue state supports only allowlisted security-incident, software-request, and access-request continuations for at most two expected turns; it is not unrestricted long-term memory or an autonomous agent.
 - State transitions use optimistic compare-and-swap within one process/database, not distributed workflow coordination.
 - API handlers currently invoke synchronous retrieval, storage, and provider operations from async routes. This is acceptable for the demo workload but can block the event loop under concurrency.
 - Vector mode fails explicitly when its dependency is unavailable. Hybrid mode can make an observable, configured degradation to its lexical branch so one provider outage does not erase an otherwise usable local result.
 - There is no guarantee that an external OpenAI-compatible provider implements identical streaming, token, retry, or data-retention behavior.
-- Qdrant infrastructure and current vector/hybrid split benchmarks were live-validated. Aggregate external-LLM answer evaluation remains incomplete and must not be inferred from targeted answer smokes.
+- Qdrant infrastructure and current vector/hybrid split benchmarks were live-validated. The DeepEval security contract suite passed 6/6 without LLM calls; aggregate judge-backed answer evaluation remains incomplete pending approval of the judge data boundary.
 
 ## Operational observability
 

@@ -1,6 +1,8 @@
 .venv/
 .env
 .pytest_cache/
+.deepeval/
+.deepeval_telemetry.txt
 __pycache__/
 *.py[cod]
 data/cache/

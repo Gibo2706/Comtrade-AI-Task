@@ -22,6 +22,7 @@ sed -n '1,70p' data/evaluation/retrieval_eval_development_lexical_report.md
 sed -n '1,70p' data/evaluation/retrieval_eval_holdout_lexical_report.md
 sed -n '1,70p' data/evaluation/retrieval_eval_development_vector_report.md
 sed -n '1,70p' data/evaluation/retrieval_eval_holdout_hybrid_report.md
+sed -n '1,100p' data/evaluation/deepeval_security_contract_report.md
 ```
 
 Check optional live dependencies without printing credentials:
@@ -231,7 +232,16 @@ Reports:
 
 Say explicitly:
 
-> Hit@K and MRR use supported questions only. Unsupported questions are diagnostics and never improve or dilute those metrics. Vector is strongest on holdout Hit@3. Lexical fails clearly, while hybrid misses the gate by 0.0038. RRF is therefore an implemented option with measured tradeoffs, not a guaranteed improvement. Targeted live model smokes passed, but no aggregate answer-evaluation report is claimed.
+> Hit@K and MRR use supported questions only. Unsupported questions are diagnostics and never improve or dilute those metrics. Vector is strongest on holdout Hit@3. Lexical fails clearly, while hybrid misses the gate by 0.0038. RRF is therefore an implemented option with measured tradeoffs, not a guaranteed improvement. The DeepEval security contract report is real; no judge-backed aggregate semantic report is claimed.
+
+Then show the DeepEval security report and say:
+
+> End-to-end answer quality uses DeepEval 4.x. Supported cases are configured for
+> Answer Relevancy, Faithfulness, and Contextual Relevancy; out-of-scope cases use
+> G-Eval; every case also runs a deterministic Response Contract metric. The six-case
+> English/Serbian security suite passed with no application or judge LLM calls. I have
+> not fabricated semantic aggregate scores: those require an approved judge endpoint
+> because faithfulness evaluation receives the selected chunk text.
 
 Also clarify that `unsupported_nonempty_retrieval_rate=1.0` is not an answer failure. A ranker can always return nearest chunks; the answerability and guardrail layers decide whether any of them can support an answer. Retrieval-only evaluation cannot prove aggregate refusal or LLM-bypass behavior.
 
@@ -240,6 +250,9 @@ Code anchors:
 - Strict dataset validation and split selection: [`dataset.py`](../src/evaluation/dataset.py)
 - Supported-only denominators and answer contracts: [`metrics.py`](../src/evaluation/metrics.py)
 - Report provenance and quality gates: [`run_eval.py`](../src/evaluation/run_eval.py)
+- DeepEval orchestration: [`deepeval_runner.py`](../src/evaluation/deepeval_runner.py)
+- DeepEval judge adapter: [`deepeval_model.py`](../src/evaluation/deepeval_model.py)
+- Deterministic response contract: [`deepeval_metrics.py`](../src/evaluation/deepeval_metrics.py)
 
 ### 9:15-10:45 — Architecture choices and limitations
 
@@ -253,6 +266,7 @@ Name the most important limitations without softening them:
 - rule-based intent, post-ranking, and answerability can be brittle under domain drift;
 - dialogue extraction and domain-switch checks are deliberately narrow and rule-based; they are not general conversational understanding;
 - vector/hybrid benchmarks are current, but the small holdout makes each miss large and hybrid does not beat vector on Hit@3;
+- DeepEval judge scores depend on the pinned judge/rubric and require approval to send selected context; they are regression signals, not objective truth;
 - API handlers execute synchronous retrieval, LLM, and SQLite work in the request path, which is demo-scale concurrency;
 - there is no user authentication, document ACL enforcement, or tenant isolation;
 - SQLite is local demo persistence, not a multi-node production store;
@@ -273,7 +287,7 @@ destination is unspecified, it may provide both concise versions.
 
 End with:
 
-> The defensible result is a tested, inspectable RAG prototype with current three-mode retrieval evaluation, a live-validated Qdrant/API/model path, native follow-up memory, real streaming, explicit security refusal, feedback, and source traceability. Failed lexical/hybrid holdout gates and the missing aggregate answer/browser-modal evidence remain visible. The next production steps are approved internal content and permissions, human and entailment evaluation, non-blocking execution, and production persistence.
+> The defensible result is a tested, inspectable RAG prototype with current three-mode retrieval evaluation, DeepEval semantic and deterministic contract infrastructure, a real 6/6 security report, a live-validated Qdrant/API/model path, native follow-up memory, streaming, feedback, and source traceability. Failed lexical/hybrid holdout gates and the pending approved-judge/browser evidence remain visible. Next steps are approved internal content and permissions, calibrated human evaluation, non-blocking execution, and production persistence.
 
 ## Recovery paths
 

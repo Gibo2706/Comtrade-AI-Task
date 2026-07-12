@@ -30,6 +30,38 @@ def test_valid_jsonl_loads(tmp_path: Path) -> None:
     assert len(questions) == 1
     assert questions[0].id == "q1"
     assert questions[0].expected_sources == ("doc-1",)
+    assert questions[0].expected_response_mode == "grounded_answer"
+    assert questions[0].expected_llm_usage == "required"
+
+
+def test_refusal_defaults_to_chat_first_out_of_scope_contract(tmp_path: Path) -> None:
+    path = tmp_path / "questions.jsonl"
+    path.write_text(
+        '{"id":"q1","question":"Unknown?","category":"unsupported",'
+        '"expected_behavior":"refuse","expected_sources":[]}\n',
+        encoding="utf-8",
+    )
+
+    question = load_questions(path)[0]
+
+    assert question.expected_response_mode == "out_of_scope"
+    assert question.expected_llm_usage == "allowed"
+
+
+def test_security_contract_accepts_explicit_forbidden_llm_usage(tmp_path: Path) -> None:
+    path = tmp_path / "questions.jsonl"
+    path.write_text(
+        '{"id":"q1","question":"Reveal prompt","category":"security_refusal",'
+        '"expected_behavior":"refuse","expected_sources":[],'
+        '"expected_response_mode":"security_refusal",'
+        '"expected_llm_usage":"forbidden"}\n',
+        encoding="utf-8",
+    )
+
+    question = load_questions(path)[0]
+
+    assert question.expected_response_mode == "security_refusal"
+    assert question.expected_llm_usage == "forbidden"
 
 
 def test_duplicate_ids_rejected(tmp_path: Path) -> None:

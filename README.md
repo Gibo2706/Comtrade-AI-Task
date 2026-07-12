@@ -320,7 +320,12 @@ currently the strongest holdout mode by Hit@3; RRF hybrid is implemented and use
 for mixed exact/semantic matching, but it is not claimed to be automatically better.
 Live validation also confirmed a healthy 279-vector Qdrant collection and a 12/12
 FastAPI smoke including real generation, streaming, feedback, and source serving.
-No aggregate answer-evaluation report or complete browser interaction matrix is claimed.
+DeepEval 4.x is integrated for semantic RAG answer evaluation, with a local custom
+response-contract metric and an OpenAI-compatible judge adapter. The real six-case
+English/Serbian security contract suite passes 100% without an application or judge
+LLM call. No aggregate judge-backed answer report or complete browser interaction
+matrix is claimed until the configured judge endpoint is approved to receive selected
+knowledge-base context.
 
 Reproduce retrieval reports:
 
@@ -332,18 +337,25 @@ Reproduce retrieval reports:
   --mode retrieval --split holdout --retrieval-mode lexical --strict
 ```
 
-The second command intentionally exits `2` while still writing the report when the current gate fails. For a real answer evaluation:
+The second command intentionally exits `2` while still writing the report when the
+current gate fails. For a privacy-safe DeepEval security-contract run:
 
 ```bash
 .venv/bin/python -m src.evaluation.run_eval \
-  --mode answer \
-  --split development \
-  --retrieval-mode lexical \
+  --mode deepeval \
+  --questions data/evaluation/questions_security.jsonl \
+  --retrieval-mode hybrid \
   --base-url http://localhost:8000 \
-  --strict
+  --deepeval-contract-only --strict
 ```
 
-Reports include dataset identity and SHA-256, full/evaluated counts, code revision and dirty state, corpus identity scope, retrieval configuration, score semantics, external-dependency flags, denominators, latency, per-question evidence, quality gates, and—when answer mode runs—failed question IDs and failure reasons.
+For judge-backed Answer Relevancy, Faithfulness, Contextual Relevancy, and G-Eval
+scope quality, omit `--deepeval-contract-only` only after the judge endpoint is
+approved to receive evaluation questions, answers, and selected chunk text.
+
+Reports include dataset identity and SHA-256, full/evaluated counts, code revision and
+dirty state, corpus identity, retrieval configuration, framework/judge identity,
+denominators, latency, metric reasons, quality gates, and failed question IDs.
 
 See [Evaluation methodology](docs/EVALUATION.md) and [Evaluation results](docs/EVALUATION_RESULTS.md).
 

@@ -15,6 +15,10 @@ jobs:
       API_DATABASE_PATH: /tmp/comtrade-ci.sqlite
       QUERY_EMBEDDING_CACHE_PATH: /tmp/comtrade-query-cache.jsonl
       PYTHONPYCACHEPREFIX: /tmp/comtrade-pycache
+      DEEPEVAL_DISABLE_DOTENV: "1"
+      DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+      CONFIDENT_TRACING_ENABLED: "NO"
+      CONFIDENT_OPEN_BROWSER: "NO"
 
     steps:
       - name: Check out repository

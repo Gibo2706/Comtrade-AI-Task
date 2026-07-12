@@ -1,6 +1,25 @@
 # Changelog
 
-## Unreleased — 2026-07-12
+## Unreleased — 2026-07-13
+
+- Integrated and pinned DeepEval `4.1.0` as the primary semantic answer-quality
+  framework.
+  Supported RAG cases use Answer Relevancy, Faithfulness, and Contextual Relevancy;
+  unsupported/security cases use G-Eval Scope Response Quality.
+- Added an OpenAI-compatible DeepEval judge adapter using optional
+  `DEEPEVAL_JUDGE_*` overrides with application `LLM_*` fallback. Repository runs
+  disable DeepEval cloud upload, tracing, telemetry, and automatic dotenv loading.
+- Added a custom deterministic DeepEval Response Contract metric that separates
+  grounded answers, LLM-owned out-of-scope responses, and no-LLM security refusals.
+  Removed the obsolete assumption that every unsupported question must bypass the LLM.
+- Added privacy-safe `--deepeval-contract-only` execution and a six-case English,
+  Serbian Latin, and Serbian Cyrillic security dataset. The live contract report passed
+  6/6 with no application/judge LLM calls, average 1 ms and p95 1 ms in the retained
+  report artifact.
+- Disabled DeepEval's optional pytest/rerun plugins in the deterministic unit-test
+  suite after the rerun plugin attempted to open a socket during pytest startup.
+- Added real DeepEval 4.1 metric-lifecycle integration tests and completed the final
+  offline release gate with **391 passing tests**.
 
 - Reworked the assistant from a deterministic FAQ/refusal flow into a chat-first RAG
   flow with hidden LLM response modes for grounded answers, clarification,
@@ -49,7 +68,7 @@
   feedback, statistics, and PDF source serving. A separate Serbian Figma conversation
   confirmed cited follow-up memory and sub-eight-second completion.
 - Updated architecture, memory, security/defense, demo, evaluation, checklist,
-  diagrams, and SoT documentation. The isolated suite now passes with **375 tests**.
+  diagrams, and SoT documentation. The isolated suite now passes with **391 tests**.
 
 ## 1.0.0 — 2026-07-11
 

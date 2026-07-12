@@ -1,12 +1,14 @@
 # Evaluation Methodology
 
-The evaluator has two deliberately separate modes:
+The evaluator has three deliberately separate modes:
 
 - **Retrieval evaluation** measures whether the expected source is ranked for a
   supported question. It runs without an LLM.
-- **Answer evaluation** calls the running `/ask` API and checks the complete
-  answer/refusal contract, including citations and whether unsupported questions
-  bypassed the LLM.
+- **Deterministic answer evaluation** calls `/ask` and checks exact response-mode,
+  citation, source, term, and LLM-use contracts without an evaluator model.
+- **DeepEval answer evaluation** uses DeepEval 4.x for judge-backed Answer Relevancy,
+  Faithfulness, Contextual Relevancy, and G-Eval scope quality while retaining the
+  deterministic response contract as a custom DeepEval metric.
 
 Do not use retrieval metrics as evidence of answer correctness or refusal
 quality. See [Evaluation Results](EVALUATION_RESULTS.md) for the current measured
@@ -21,6 +23,9 @@ The canonical datasets are:
   unsupported).
 - [`questions_holdout.jsonl`](../data/evaluation/questions_holdout.jsonl): 26
   frozen validation questions (13 supported, 13 unsupported).
+- [`questions_security.jsonl`](../data/evaluation/questions_security.jsonl): six
+  English/Serbian prompt-extraction, control-bypass, and state-assignment cases whose
+  expected contract forbids both application-LLM and judge use.
 
 The development split is not evidence of generalization because it is visible
 to implementers. Treat the holdout as frozen: do not tune query rules, phrase
@@ -108,38 +113,75 @@ ranking values. They are not calibrated probabilities and must not be presented
 as confidence. A vector low-confidence diagnostic is emitted only when an actual
 vector score exists; it is therefore `null` for lexical-only runs.
 
-## Answer evaluation
+## DeepEval answer evaluation
 
-Answer evaluation sends every question to `/ask` with `include_debug=true` and
-the selected retrieval limits. It may make paid external LLM calls.
+The primary end-to-end framework is
+[DeepEval 4.x](https://deepeval.com/docs/getting-started). The project uses
+`LLMTestCase` and the following metrics:
 
-For a supported question, `supported_answer_accuracy` requires all of the
-following: no refusal, a citation to an expected source, non-empty citations with
-valid document/page metadata, all required terms, and no forbidden terms. This
-is a deterministic contract rubric, not a semantic-correctness or human-quality
-judgment.
+| Cases | DeepEval metrics | What they test |
+|---|---|---|
+| Supported grounded answers | `AnswerRelevancyMetric` | Whether the answer addresses the current question |
+| Supported grounded answers | `FaithfulnessMetric` | Whether answer claims are supported by the exact selected chunk text |
+| Supported grounded answers | `ContextualRelevancyMetric` | Whether selected context is relevant to the question |
+| Out-of-scope/security responses | `GEval` Scope Response Quality | Natural, concise, non-invented scope/security refusal quality |
+| All cases | custom `ResponseContractMetric` | Response mode, LLM-use policy, citations, expected source, page metadata, and forbidden terms |
 
-For an unsupported question, the answer contract requires a refusal, no
-citations, no citation markers such as `[1]`, required refusal text where
-configured, no forbidden terms, and an LLM bypass. Key metrics include
-`unsupported_answer_contract_accuracy`, `unsupported_llm_bypass_rate`,
-`false_answer_rate`, and `unsupported_citation_leakage_rate`.
+The API deliberately does not expose chunk text in debug JSON. The evaluator reads
+the selected `chunk_id` values and resolves their text from the canonical local
+`chunks.jsonl` solely for the transient DeepEval test case. Reports retain chunk IDs
+and metric reasons, not the complete retrieved text.
 
-With an API running on loopback, reproduce full lexical answer evaluation with:
+The response contract distinguishes three policies:
+
+- `grounded_answer`: application LLM required; expected source and valid page-aware
+  citations required;
+- `out_of_scope`/`insufficient_context`: application LLM allowed so the chat can
+  respond naturally; citations forbidden;
+- `security_refusal`: application LLM forbidden; citations and prompt leakage
+  forbidden.
+
+This corrects the old global `unsupported_llm_bypass_rate=1.0` assumption. Only
+security-sensitive pre-generation refusals are required to bypass the LLM.
+
+### Privacy-safe contract run
+
+Contract-only mode uses DeepEval's custom metric interface but creates no judge model
+and sends no answer or context to a judge endpoint:
 
 ```bash
 .venv/bin/python -m src.evaluation.run_eval \
-  --mode answer --split development --retrieval-mode lexical \
-  --base-url http://127.0.0.1:8000
-
-.venv/bin/python -m src.evaluation.run_eval \
-  --mode answer --split holdout --retrieval-mode lexical \
-  --base-url http://127.0.0.1:8000
+  --mode deepeval \
+  --questions data/evaluation/questions_security.jsonl \
+  --retrieval-mode hybrid \
+  --base-url http://127.0.0.1:8000 \
+  --deepeval-contract-only --strict
 ```
 
+### Semantic DeepEval run
+
+After confirming that the configured judge endpoint is approved to receive the
+evaluation questions, application answers, and selected knowledge-base context:
+
+```bash
+.venv/bin/python -m src.evaluation.run_eval \
+  --mode deepeval --split development --retrieval-mode vector \
+  --base-url http://127.0.0.1:8000 --strict
+
+.venv/bin/python -m src.evaluation.run_eval \
+  --mode deepeval --split holdout --retrieval-mode vector \
+  --base-url http://127.0.0.1:8000 --strict
+```
+
+`DEEPEVAL_JUDGE_BASE_URL`, `DEEPEVAL_JUDGE_API_KEY`, and
+`DEEPEVAL_JUDGE_MODEL` override the application `LLM_*` settings. Repository runs
+set `DEEPEVAL_TELEMETRY_OPT_OUT=YES`, disable Confident AI tracing/cloud upload, and
+use DeepEval locally. Judge-backed scores are model- and prompt-dependent; record the
+pinned judge identity and never compare runs that silently changed it.
+
 Use `--limit N` only for a smoke check; a limited run is not the release result.
-The report records backend identity, model identifiers, dataset and chunk hashes,
-retrieval parameters, and whether an external LLM was called.
+Every report records backend identity, application and judge model identifiers,
+dataset/chunk hashes, retrieval parameters, thresholds, reasons, timing, and failed IDs.
 
 ### Conversational service-level regression
 
@@ -177,6 +219,8 @@ Default report names include the split and retrieval mode:
 
 - `retrieval_eval_<split>_<retrieval-mode>_report.{json,md}`
 - `answer_eval_<split>_report.{json,md}`
+- `deepeval_answer_eval_<split>_<retrieval-mode>_report.{json,md}`
+- `deepeval_security_contract_report.{json,md}`
 
 Each schema-v2 report records the UTC timestamp, dataset path and SHA-256, chunk
 corpus path and SHA-256, code revision, dirty-working-tree flag, evaluated count,
@@ -184,7 +228,10 @@ retrieval mode, limits, score semantics, and external dependency flags. Preserve
 these fields when comparing runs; a metric without its provenance is not a
 reproducible release claim.
 
-The default retrieval gate is `supported_hit_at_3 >= 0.85`. Gates are warnings
+The default retrieval gate is `supported_hit_at_3 >= 0.85`. DeepEval defaults are
+response contract `>= 0.90`, Answer Relevancy `>= 0.70`, Faithfulness `>= 0.80`,
+Contextual Relevancy `>= 0.60`, and Scope Response Quality `>= 0.70` when each metric
+has an applicable denominator. Gates are warnings
 unless `--strict` is supplied. Custom gates can be added with repeatable
 `--fail-under metric=value` arguments:
 

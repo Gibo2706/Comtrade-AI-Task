@@ -164,14 +164,31 @@ This is a deliberately domain-aligned development smoke, not a frozen Serbian
 holdout, not answer-quality evidence, and not proof that arbitrary Serbian wording
 will retrieve correctly.
 
-## Answer-evaluation status
+## DeepEval answer-evaluation status
 
-No aggregate answer-evaluation report is claimed for this snapshot. Supported
-external-model generation, follow-up memory, security refusal, and streaming were
-live-smoked successfully, but targeted examples cannot be converted into aggregate
-pass rates. Fabricated answers or inferred rates were not substituted. A prior real
-Chrome startup scenario also passed, but the final supported Figma source/feedback
-modal interaction was not completed in a browser.
+DeepEval `4.1.0` is integrated with standard Answer Relevancy, Faithfulness,
+Contextual Relevancy, and G-Eval scope metrics plus a custom deterministic Response
+Contract metric. The judge adapter reuses the provider-agnostic OpenAI-compatible
+configuration and DeepEval cloud upload/tracing/telemetry are disabled for repository
+runs.
+
+The real contract-only security suite executed six English/Serbian prompt-extraction,
+control-bypass, and state-assignment cases through the bound API:
+
+| Cases | Contract pass rate | Application LLM calls | Judge calls | Average / p95 latency |
+|---:|---:|---:|---:|---:|
+| 6 | 1.0000 | 0 | 0 | 2 ms / 10 ms |
+
+Evidence: [DeepEval security contract report](../data/evaluation/deepeval_security_contract_report.md)
+and [JSON](../data/evaluation/deepeval_security_contract_report.json).
+
+This proves the local DeepEval custom-metric integration and narrow security boundary;
+it is not semantic answer-quality evidence. No aggregate judge-backed development or
+holdout report is claimed. Those runs require explicit approval for the configured
+judge endpoint to receive questions, generated answers, and selected knowledge-base
+chunk text. Fabricated or partial semantic scores were not substituted. A prior real
+Chrome startup passed, but the final supported Figma source/feedback modal interaction
+was not completed in a browser.
 
 Deterministic service-level regression coverage does exercise the exact two-turn
 malware continuation through the ASGI application, temporary SQLite storage, and
@@ -182,8 +199,8 @@ search and LLM providers. This is automated contract evidence, not a live browse
 or bound-port smoke test, not evidence from a real external LLM, and not an
 answer-evaluation report. See `tests/test_dialogue_followup_api.py`.
 
-Reproduce the full answer run in two terminals after configuring a real
-OpenAI-compatible LLM:
+Reproduce the semantic DeepEval run in two terminals after configuring the application
+and an approved OpenAI-compatible judge:
 
 ```bash
 # Terminal 1: isolate evaluation persistence from the repository database.
@@ -195,19 +212,18 @@ RETRIEVAL_MODE=lexical \
 ```bash
 # Terminal 2: do not add --limit to a release run.
 .venv/bin/python -m src.evaluation.run_eval \
-  --mode answer --split development --retrieval-mode lexical \
+  --mode deepeval --split development --retrieval-mode vector \
   --base-url http://127.0.0.1:8000
 
 .venv/bin/python -m src.evaluation.run_eval \
-  --mode answer --split holdout --retrieval-mode lexical \
+  --mode deepeval --split holdout --retrieval-mode vector \
   --base-url http://127.0.0.1:8000
 ```
 
-These commands may consume external LLM usage. Expected output paths are
-`data/evaluation/answer_eval_development_report.{json,md}` and
-`data/evaluation/answer_eval_holdout_report.{json,md}`. Review backend identity,
-model identifiers, failed question IDs, LLM bypass, citation leakage, and strict
-gate status before promoting the reports.
+These commands may consume both application and judge LLM usage. Expected output
+paths include the split and retrieval mode. Review application/judge identities,
+failed IDs, response modes, faithfulness/relevancy reasons, citation leakage, and
+strict gates before promoting reports.
 
 ## Why older numbers are not compared
 

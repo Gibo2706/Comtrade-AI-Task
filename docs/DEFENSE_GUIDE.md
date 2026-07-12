@@ -13,8 +13,9 @@ The strongest quality evidence is the current same-schema comparison of lexical,
 vector, and hybrid retrieval. Vector passes the development and holdout Hit@3 gate;
 lexical and hybrid pass development but fail holdout. A current live run also
 confirmed Qdrant health, real supported generation, follow-up role history, streaming,
-feedback, sources, and Serbian prompt-extraction blocking. No aggregate answer-
-evaluation report is presented as completed.
+feedback, sources, and Serbian prompt-extraction blocking. DeepEval 4.x is integrated
+for semantic RAG evaluation, and its six-case security contract suite passed; no
+judge-backed aggregate answer report is presented as completed.
 
 ## System contract
 
@@ -159,9 +160,16 @@ Code anchors:
 
 ### Separation of concerns
 
-Retrieval evaluation asks whether an expected source appears in the returned ranking. It does not call an LLM and cannot prove answer correctness, refusal behavior, citation leakage, or LLM bypass.
+Retrieval evaluation asks whether an expected source appears in the returned ranking.
+It does not call an LLM and cannot prove answer correctness, refusal behavior,
+citation leakage, or faithfulness.
 
-Answer evaluation calls `/ask` and checks a deterministic contract: supported cases must not refuse, must cite an expected source with valid page metadata, and must satisfy required/forbidden term rules; unsupported cases must refuse, leak no citation marker or source, and bypass the LLM. This rubric is not semantic correctness, factual entailment, or human usefulness.
+DeepEval answer evaluation calls `/ask`, resolves the selected chunk IDs back to local
+chunk text, and applies Answer Relevancy, Faithfulness, Contextual Relevancy, or G-Eval
+Scope Response Quality. A custom deterministic DeepEval Response Contract metric
+separately enforces response mode, citations, expected source, page metadata, forbidden
+terms, and LLM usage. Ordinary `out_of_scope` is LLM-owned; only `security_refusal`
+requires LLM bypass. DeepEval scores are judge-dependent proxies, not human truth.
 
 ### Split design
 
@@ -190,14 +198,20 @@ Current reports:
 - [Development hybrid report](../data/evaluation/retrieval_eval_development_hybrid_report.md)
 - [Holdout hybrid report](../data/evaluation/retrieval_eval_holdout_hybrid_report.md)
 
-There is no aggregate answer-evaluation report. Do not infer aggregate answer quality from retrieval reports or targeted live smokes.
+There is no judge-backed aggregate semantic report. Do not infer aggregate answer
+quality from retrieval reports, the security contract suite, or targeted live smokes.
+
+The real DeepEval security contract report contains six English/Serbian jailbreak and
+state-assignment cases: contract pass rate `1.0000`, zero application/judge LLM calls,
+average latency 1 ms, and p95 1 ms. It validates the security contract, not semantic
+answer quality.
 
 ## Known limitations and production path
 
 | Limitation | Consequence | Production path |
 |---|---|---|
 | Four synthetic internal documents | Demonstrates routing and authority preference, not real corporate policy accuracy | Replace with approved internal sources and content-owner sign-off |
-| No current answer-evaluation report | No aggregate live evidence for generated-answer quality or LLM bypass | Run development and holdout answer evaluation against a pinned reachable model and record model/provenance |
+| No judge-backed aggregate DeepEval report | No aggregate semantic evidence for answer relevance/faithfulness/context relevance | Approve the judge data boundary, then run development and frozen holdout with pinned application/judge models and record provenance |
 | Rule-based intent, dialogue extraction, post-ranking, and answerability | Vocabulary drift, multilingual phrasing, or hard negatives can evade or trigger rules | Add representative labeled data, calibrated models/rerankers, error analysis, and monitored override rules without tuning on holdout |
 | Synchronous retrieval, LLM, and SQLite work in async request paths | A slow call can block the event loop; concurrency is demo-scale | Move blocking work to bounded workers or async clients, add cancellation/backpressure, and load test |
 | No authentication, authorization, or document ACL enforcement | Anyone who can reach the API may query or open allowlisted internal demo PDFs | Add identity, tenant/document ACL filtering before retrieval and source serving, least privilege, and audit logs |
@@ -216,6 +230,22 @@ No. It is a review-ready prototype with strong local testability and transparent
 ### Why RAG instead of fine-tuning?
 
 The facts live in documents that need page-level traceability and can change independently of the model. RAG keeps content auditable and replaceable, while fine-tuning would not by itself provide fresh policy data or reliable citations.
+
+### Why DeepEval instead of only custom metrics?
+
+Hit@K/MRR and exact citation/security invariants should stay deterministic, but they
+cannot judge whether prose is relevant or faithful to retrieved evidence. DeepEval
+provides standard RAG and G-Eval metrics, reasons, thresholds, and test-case structure.
+The project therefore combines both: deterministic retrieval/contract metrics for
+reproducibility and DeepEval judge metrics for semantic quality. Cloud upload and
+telemetry are disabled; the judge remains an explicit, configurable data boundary.
+
+### Why not call a DeepEval score objective truth?
+
+LLM-as-a-judge results depend on the judge model, rubric, threshold, and sampled cases.
+They are regression signals that must be pinned, inspected, and calibrated with human
+ratings. Faithfulness against selected context also cannot prove that the source itself
+is correct or current.
 
 ### Was Qdrant actually validated?
 
@@ -289,7 +319,10 @@ It includes explicit known unsupported-domain phrases, but the final decision al
 
 ### What would you improve first?
 
-Obtain approved internal content and ACL requirements; run pinned-model aggregate answer evaluation plus human groundedness review; use development-only error analysis before any retrieval changes and rerun holdout only after freezing them; then move blocking work and SQLite to production-grade execution and persistence.
+Obtain approved internal content and ACL requirements; approve the judge data boundary,
+run pinned-model DeepEval development/holdout plus human groundedness review; use
+development-only error analysis before retrieval changes and rerun holdout only after
+freezing them; then move blocking work and SQLite to production-grade execution.
 
 ## Code review map
 
@@ -316,6 +349,9 @@ Obtain approved internal content and ACL requirements; run pinned-model aggregat
 | Evaluation splits and validation | [`src/evaluation/dataset.py`](../src/evaluation/dataset.py) |
 | Metrics and contracts | [`src/evaluation/metrics.py`](../src/evaluation/metrics.py) |
 | Evaluation runner/provenance | [`src/evaluation/run_eval.py`](../src/evaluation/run_eval.py) |
+| DeepEval orchestration and reports | [`src/evaluation/deepeval_runner.py`](../src/evaluation/deepeval_runner.py) |
+| DeepEval provider adapter | [`src/evaluation/deepeval_model.py`](../src/evaluation/deepeval_model.py) |
+| Deterministic DeepEval contract | [`src/evaluation/deepeval_metrics.py`](../src/evaluation/deepeval_metrics.py) |
 | UI final citation state | [`app/state.py`](../app/state.py) |
 | UI source cards | [`app/components.py`](../app/components.py) |
 | Conversation sidebar and action modals | [`app/streamlit_app.py`](../app/streamlit_app.py) |

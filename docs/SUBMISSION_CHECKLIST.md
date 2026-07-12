@@ -15,6 +15,10 @@ This checklist separates evidence that was actually produced from live checks th
 - [x] Unsupported questions are excluded from Hit@K and MRR denominators.
 - [x] Current vector/hybrid reports were generated from real runs; no aggregate
   answer report was invented to fill the remaining live evaluation gap.
+- [x] DeepEval `4.1.0` is integrated with standard RAG/G-Eval metrics, a provider-
+  agnostic judge adapter, and a custom deterministic Response Contract metric.
+- [x] The real six-case English/Serbian DeepEval security contract suite passed
+  `1.0000` with zero application/judge LLM calls.
 
 Evidence:
 
@@ -26,11 +30,12 @@ Evidence:
 - [Holdout vector report](../data/evaluation/retrieval_eval_holdout_vector_report.md)
 - [Development hybrid report](../data/evaluation/retrieval_eval_development_hybrid_report.md)
 - [Holdout hybrid report](../data/evaluation/retrieval_eval_holdout_hybrid_report.md)
+- [DeepEval security contract report](../data/evaluation/deepeval_security_contract_report.md)
 
 ### Latest executed verification checkpoint
 
 - [x] The complete isolated test suite was executed after the chat/memory/streaming,
-  non-destructive finalization, and Serbian retrieval/security changes: **375 tests passed**.
+  Serbian retrieval/security, and DeepEval changes: **391 tests passed**.
 - [x] `.venv/bin/python -m compileall -q src app tests` was executed at the same final-run checkpoint and passed.
 
 These are real executed checkpoints, not live-service evidence. The final offline script, documentation/link validation, whitespace check, strict report parsing, and runtime-database index-hygiene checks below also passed on the release tree.
@@ -67,7 +72,7 @@ QUERY_EMBEDDING_CACHE_PATH=/tmp/comtrade-release-query-cache.jsonl \
 ```
 
 - [x] Final full `pytest` suite passes after the chat-first, non-destructive
-  finalization, and Serbian retrieval/security changes are present: **375 tests passed**.
+  finalization, Serbian retrieval/security, and DeepEval changes: **391 tests passed**.
 - [x] The 11-question Serbian Latin/Cyrillic supported-only lexical development
   smoke passed with Hit@1, Hit@3, Hit@5, and MRR `1.0000`; it is explicitly not
   presented as a Serbian holdout or answer-quality benchmark.
@@ -78,9 +83,10 @@ QUERY_EMBEDDING_CACHE_PATH=/tmp/comtrade-release-query-cache.jsonl \
 - [x] Report JSON files parse with strict JSON and contain no `NaN`/`Infinity` values.
 - [x] The local runtime SQLite file remained unchanged within the validation session and no tracked runtime files were created.
 
-The final offline verifier completed with **375 passed** and wrote its fresh
-development lexical report only under `/tmp`. Live checks are recorded separately
-below.
+The final offline verifier completed with **391 passed**, compileall passed, the
+fresh development lexical strict gate passed, and `git diff --check` passed. Its
+temporary retrieval report was written only under `/tmp`. Live checks are recorded
+separately below.
 
 ## Live checks
 
@@ -123,6 +129,11 @@ Do not tune rules, thresholds, or queries on the holdout results. Make changes u
 - [x] The current smoke suite verified ordinary out-of-scope handling through the LLM.
 - [x] A Serbian direct prompt-extraction request was blocked in 6 ms with no
   embedding, retrieval, or LLM call and no hidden instruction exposure.
+- [x] DeepEval contract-only mode passed all six English/Serbian security cases;
+  response mode and no-LLM/no-citation contracts passed, average 1 ms and p95 1 ms
+  in the retained report artifact.
+- [x] DeepEval cloud upload, tracing, automatic dotenv loading, and telemetry are
+  disabled for repository evaluation runs.
 - [ ] The exact two-turn malware flow is manually exercised against a live bound API and configured external LLM.
 - [x] A live supported stream emitted more than five `answer_delta` events and a
   final `done` event; final citations remain authoritative.
@@ -132,15 +143,19 @@ Do not tune rules, thresholds, or queries on the holdout results. Make changes u
   contains only timing, Sources, and Feedback actions.
 - [ ] The Streamlit Sources action opens its modal and a source opens the backend
   `/sources/{doc_id}/pdf` URL; the Feedback action opens a separate modal.
-- [ ] Development answer evaluation completes against a recorded, pinned model identifier.
-- [ ] Holdout answer evaluation completes against the same model/configuration.
-- [ ] Answer reports record model identifiers, whether an external LLM was called, failed question IDs, timing, and dataset provenance.
+- [ ] The judge endpoint is explicitly approved to receive evaluation questions,
+  generated answers, and selected knowledge-base chunk text.
+- [ ] Development semantic DeepEval completes with pinned application/judge models.
+- [ ] Holdout semantic DeepEval completes once under the same frozen configuration.
+- [x] DeepEval reports record framework/judge identity, model identifiers, LLM use,
+  failed IDs, metric scores/reasons, timing, dataset/chunk provenance, and gates.
 
 Current status: the isolated API passed 12/12 live smoke checks with the configured
 Qdrant and external model. Supported generation, role history, follow-up context,
 out-of-scope mode, prompt-extraction blocking, SSE streaming, feedback, stats, and
-source serving were exercised. A final browser modal walkthrough and aggregate answer
-evaluation remain pending. Do not generate placeholder answers or reports.
+source serving were exercised. DeepEval is implemented and its security contract run
+is real; judge-backed aggregate scoring and the final browser modal walkthrough remain
+pending. Do not generate placeholder scores or send context to an unapproved judge.
 
 Example live commands, which may consume external LLM usage:
 
@@ -151,10 +166,10 @@ RETRIEVAL_MODE=lexical \
   --host 127.0.0.1 --port 8000
 
 .venv/bin/python -m src.evaluation.run_eval \
-  --mode answer --split development --retrieval-mode lexical \
+  --mode deepeval --split development --retrieval-mode vector \
   --base-url http://127.0.0.1:8000
 .venv/bin/python -m src.evaluation.run_eval \
-  --mode answer --split holdout --retrieval-mode lexical \
+  --mode deepeval --split holdout --retrieval-mode vector \
   --base-url http://127.0.0.1:8000
 ```
 
@@ -243,10 +258,10 @@ Do not approve submission until all of the following are true:
 - [x] Secret and scope review passes.
 - [x] Documentation links and diagrams validate.
 - [x] The release notes state that the lexical holdout gate failed.
-- [x] Completed vector/hybrid checks use real reports; the missing aggregate answer
-  evaluation remains labeled incomplete rather than being inferred from smoke tests.
+- [x] Completed vector/hybrid and DeepEval security checks use real reports; missing
+  semantic aggregate scores remain labeled incomplete rather than inferred.
 - [x] No unrecorded or fabricated live result is included.
 
 Submission can present the verified prototype evidence within its stated scope. It
-must not describe the incomplete aggregate answer evaluation or browser-modal rehearsal
-as completed.
+must not describe the incomplete judge-backed aggregate evaluation or browser-modal
+rehearsal as completed.

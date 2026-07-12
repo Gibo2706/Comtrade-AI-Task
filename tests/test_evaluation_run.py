@@ -19,6 +19,20 @@ def test_parser_accepts_named_splits_and_custom_question_paths() -> None:
     assert custom.questions == Path("custom.jsonl")
 
 
+def test_parser_accepts_deepeval_mode() -> None:
+    args = run_eval.build_parser().parse_args(["--mode", "deepeval"])
+
+    assert args.mode == "deepeval"
+
+
+def test_parser_accepts_deepeval_contract_only_mode() -> None:
+    args = run_eval.build_parser().parse_args(
+        ["--mode", "deepeval", "--deepeval-contract-only"]
+    )
+
+    assert args.deepeval_contract_only is True
+
+
 def test_custom_dataset_report_records_deterministic_provenance(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -127,7 +141,11 @@ def test_answer_evaluation_sends_retrieval_limits_and_records_backend_identity(
                         "page_end": 1,
                     }
                 ],
-                "guardrails": {"refused": False, "reason": None},
+                "guardrails": {
+                    "refused": False,
+                    "reason": None,
+                    "metadata": {"response_mode": "grounded_answer"},
+                },
                 "retrieval": {},
                 "timing": {"llm_ms": 5, "total_ms": 10},
                 "llm": {"model": "test-model"},

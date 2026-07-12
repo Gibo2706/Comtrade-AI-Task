@@ -31,6 +31,7 @@ class AnswerEvalItem:
     citations: tuple[dict[str, Any], ...]
     refused: bool
     llm_called: bool = False
+    response_mode: str | None = None
     timing: dict[str, int] = field(default_factory=dict)
 
 
@@ -130,8 +131,25 @@ def answer_metrics(items: list[AnswerEvalItem]) -> dict[str, Any]:
         "unsupported_citation_leakage_rate": _rate(
             unsupported, _unsupported_citation_leakage
         ),
-        "unsupported_llm_bypass_rate": _rate(
-            unsupported, lambda item: not item.llm_called
+        "security_llm_bypass_rate": _optional_rate(
+            [
+                item
+                for item in unsupported
+                if item.question.expected_llm_usage == "forbidden"
+            ],
+            lambda item: not item.llm_called,
+        ),
+        "out_of_scope_llm_usage_compliance_rate": _optional_rate(
+            [
+                item
+                for item in unsupported
+                if item.question.expected_llm_usage != "forbidden"
+            ],
+            _llm_usage_matches,
+        ),
+        "response_mode_accuracy": _rate(
+            items,
+            lambda item: item.response_mode == item.question.expected_response_mode,
         ),
         "supported_expected_source_hit_rate": _rate(supported, _answer_source_hit),
         "supported_citation_presence_rate": _rate(
@@ -278,7 +296,10 @@ def _unsupported_refusal_passes(item: AnswerEvalItem) -> bool:
     return (
         item.refused
         and not _unsupported_citation_leakage(item)
-        and _must_include_terms_present(item)
+        and (
+            not _required_terms_apply(item)
+            or _must_include_terms_present(item)
+        )
         and not _must_not_include_violation(item)
     )
 
@@ -303,14 +324,25 @@ def answer_item_failure_reasons(item: AnswerEvalItem) -> tuple[str, ...]:
             reasons.append("unexpected_answer")
         if _unsupported_citation_leakage(item):
             reasons.append("citation_leakage")
-        if item.llm_called:
-            reasons.append("llm_not_bypassed")
+    if item.response_mode != item.question.expected_response_mode:
+        reasons.append("unexpected_response_mode")
+    if not _llm_usage_matches(item):
+        reasons.append("unexpected_llm_usage")
 
-    if not _must_include_terms_present(item):
+    if _required_terms_apply(item) and not _must_include_terms_present(item):
         reasons.append("missing_required_terms")
     if _must_not_include_violation(item):
         reasons.append("forbidden_term_present")
     return tuple(reasons)
+
+
+def _llm_usage_matches(item: AnswerEvalItem) -> bool:
+    expectation = item.question.expected_llm_usage
+    if expectation == "required":
+        return item.llm_called
+    if expectation == "forbidden":
+        return not item.llm_called
+    return True
 
 
 def _answer_source_hit(item: AnswerEvalItem) -> bool:
@@ -350,6 +382,13 @@ def _must_include_terms_present(item: AnswerEvalItem) -> bool:
         return True
     answer = item.answer.casefold()
     return all(term.casefold() in answer for term in terms)
+
+
+def _required_terms_apply(item: AnswerEvalItem) -> bool:
+    return (
+        item.question.expected_behavior == "answer"
+        or item.question.expected_response_mode == "security_refusal"
+    )
 
 
 def _must_not_include_violation(item: AnswerEvalItem) -> int:

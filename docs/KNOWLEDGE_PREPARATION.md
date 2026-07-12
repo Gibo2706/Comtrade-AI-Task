@@ -184,7 +184,8 @@ For a reviewable corpus change:
 4. Run enrichment and confirm the identity-preservation check and distributions.
 5. Re-run development retrieval evaluation before inspecting holdout outcomes.
 6. Re-index only against the intended Qdrant collection and confirm count parity.
-7. Run holdout retrieval evaluation, and run answer evaluation only with a verified API/LLM environment.
+7. Run holdout retrieval evaluation. Run DeepEval answer evaluation only with a
+   verified API and a judge endpoint approved to receive selected chunk text.
 8. Record the dataset hash, chunk hash, revision, dirty-tree status, configuration, and external dependency status with the results.
 
 Do not edit generated chunk text or report metrics by hand to make evaluation results pass. Fix the source, deterministic preparation logic, retrieval logic, or evaluation methodology and regenerate the evidence.

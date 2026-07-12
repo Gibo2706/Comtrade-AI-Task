@@ -23,7 +23,7 @@ flowchart LR
         RAW["Manifest and 14 curated PDFs"]
         CHUNKS["279 enriched chunks in JSONL"]
         DB["SQLite conversations, messages, summaries, dialogue state, runs, feedback, requests"]
-        EVAL["Development, holdout, and evidence reports"]
+        EVAL["Development, holdout, security, and DeepEval evidence reports"]
     end
 
     subgraph EXTERNAL["Optional external service boundary"]
@@ -42,4 +42,5 @@ flowchart LR
     RETRIEVAL -.->|vector and hybrid| EMBED --> QDRANT -.-> RETRIEVAL
     GUARD -.-> MODEL -.-> LLMFLOW
     CHUNKS --> EVAL
-    API --> EVAL
+    EVAL -->|answer and security test cases| API
+    EVAL -.->|approved semantic judge runs only| MODEL

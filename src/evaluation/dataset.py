@@ -15,6 +15,13 @@ HOLDOUT_QUESTIONS_PATH = EVALUATION_ROOT / "questions_holdout.jsonl"
 LEGACY_QUESTIONS_PATH = EVALUATION_ROOT / "questions.jsonl"
 DEFAULT_QUESTIONS_PATH = DEVELOPMENT_QUESTIONS_PATH
 ExpectedBehavior = Literal["answer", "refuse"]
+ExpectedResponseMode = Literal[
+    "grounded_answer",
+    "out_of_scope",
+    "insufficient_context",
+    "security_refusal",
+]
+ExpectedLLMUsage = Literal["required", "allowed", "forbidden"]
 EvaluationSplit = Literal["development", "holdout"]
 
 SPLIT_PATHS: dict[EvaluationSplit, Path] = {
@@ -34,7 +41,23 @@ class EvaluationQuestion:
     expected_pages: tuple[int, ...] = field(default_factory=tuple)
     must_include_terms: tuple[str, ...] = field(default_factory=tuple)
     must_not_include_terms: tuple[str, ...] = field(default_factory=tuple)
+    expected_response_mode: ExpectedResponseMode | None = None
+    expected_llm_usage: ExpectedLLMUsage | None = None
     notes: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.expected_response_mode is None:
+            object.__setattr__(
+                self,
+                "expected_response_mode",
+                "grounded_answer" if self.expected_behavior == "answer" else "out_of_scope",
+            )
+        if self.expected_llm_usage is None:
+            object.__setattr__(
+                self,
+                "expected_llm_usage",
+                "required" if self.expected_behavior == "answer" else "allowed",
+            )
 
 
 def load_questions(
@@ -102,6 +125,17 @@ def _question_from_dict(raw: dict[str, Any], line_number: int) -> EvaluationQues
             f"Refusal evaluation question {question_id!r} cannot define expected sources/pages"
         )
 
+    expected_response_mode = _expected_response_mode(raw, expected_behavior, line_number)
+    expected_llm_usage = _expected_llm_usage(raw, expected_behavior, line_number)
+    if expected_behavior == "answer" and expected_response_mode != "grounded_answer":
+        raise ValueError(
+            f"Supported evaluation question {question_id!r} must expect grounded_answer"
+        )
+    if expected_behavior == "refuse" and expected_response_mode == "grounded_answer":
+        raise ValueError(
+            f"Refusal evaluation question {question_id!r} cannot expect grounded_answer"
+        )
+
     return EvaluationQuestion(
         id=question_id,
         question=question_text,
@@ -114,8 +148,47 @@ def _question_from_dict(raw: dict[str, Any], line_number: int) -> EvaluationQues
         must_not_include_terms=tuple(
             _string_list(raw, "must_not_include_terms", line_number)
         ),
+        expected_response_mode=expected_response_mode,
+        expected_llm_usage=expected_llm_usage,
         notes=str(raw.get("notes")) if raw.get("notes") else None,
     )
+
+
+def _expected_response_mode(
+    raw: dict[str, Any],
+    expected_behavior: str,
+    line_number: int,
+) -> ExpectedResponseMode:
+    value = raw.get("expected_response_mode")
+    if value is None:
+        return "grounded_answer" if expected_behavior == "answer" else "out_of_scope"
+    allowed = {
+        "grounded_answer",
+        "out_of_scope",
+        "insufficient_context",
+        "security_refusal",
+    }
+    if not isinstance(value, str) or value not in allowed:
+        raise ValueError(
+            f"Invalid expected_response_mode on line {line_number}: {value!r}"
+        )
+    return value  # type: ignore[return-value]
+
+
+def _expected_llm_usage(
+    raw: dict[str, Any],
+    expected_behavior: str,
+    line_number: int,
+) -> ExpectedLLMUsage:
+    value = raw.get("expected_llm_usage")
+    if value is None:
+        return "required" if expected_behavior == "answer" else "allowed"
+    allowed = {"required", "allowed", "forbidden"}
+    if not isinstance(value, str) or value not in allowed:
+        raise ValueError(
+            f"Invalid expected_llm_usage on line {line_number}: {value!r}"
+        )
+    return value  # type: ignore[return-value]
 
 
 def _string_list(raw: dict[str, Any], field_name: str, line_number: int) -> list[str]:

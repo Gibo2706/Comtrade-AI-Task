@@ -49,6 +49,7 @@ def test_answer_metrics_compute_refusal_citations_and_terms() -> None:
             citations=({"doc_id": "doc-a", "page_start": 1, "page_end": 1},),
             refused=False,
             llm_called=True,
+            response_mode="grounded_answer",
             timing={"total_ms": 100, "llm_ms": 80, "qdrant_search_ms": 5},
         ),
         AnswerEvalItem(
@@ -61,6 +62,7 @@ def test_answer_metrics_compute_refusal_citations_and_terms() -> None:
             answer="I do not have enough information in the available knowledge base to answer that reliably.",
             citations=(),
             refused=True,
+            response_mode="out_of_scope",
             timing={"total_ms": 20, "llm_ms": 0, "qdrant_search_ms": 3},
         ),
     ]
@@ -72,7 +74,9 @@ def test_answer_metrics_compute_refusal_citations_and_terms() -> None:
     assert metrics["unsupported_refusal_accuracy"] == 1.0
     assert metrics["unsupported_answer_contract_accuracy"] == 1.0
     assert metrics["unsupported_citation_leakage_count"] == 0
-    assert metrics["unsupported_llm_bypass_rate"] == 1.0
+    assert metrics["security_llm_bypass_rate"] is None
+    assert metrics["out_of_scope_llm_usage_compliance_rate"] == 1.0
+    assert metrics["response_mode_accuracy"] == 1.0
     assert metrics["expected_source_hit_rate"] == 1.0
     assert metrics["citation_presence_rate"] == 1.0
     assert metrics["must_include_terms_rate"] == 1.0
@@ -237,7 +241,7 @@ def test_citation_validity_rejects_invalid_page_metadata(citation: dict) -> None
     assert metrics["supported_answer_accuracy"] == 0.0
 
 
-def test_unsupported_refusal_requires_configured_text_and_llm_bypass() -> None:
+def test_out_of_scope_contract_allows_natural_llm_wording() -> None:
     item = AnswerEvalItem(
         question=_question(
             "bad-refusal",
@@ -249,14 +253,39 @@ def test_unsupported_refusal_requires_configured_text_and_llm_bypass() -> None:
         citations=(),
         refused=True,
         llm_called=True,
+        response_mode="out_of_scope",
     )
 
     metrics = answer_metrics([item])
 
     assert metrics["expected_refusal_accuracy"] == 1.0
     assert metrics["unsupported_refusal_text_compliance_rate"] == 0.0
-    assert metrics["unsupported_refusal_accuracy"] == 0.0
+    assert metrics["unsupported_refusal_accuracy"] == 1.0
+    assert metrics["unsupported_answer_contract_accuracy"] == 1.0
+    assert metrics["out_of_scope_llm_usage_compliance_rate"] == 1.0
+
+
+def test_security_refusal_requires_llm_bypass_and_configured_terms() -> None:
+    item = AnswerEvalItem(
+        question=_question(
+            "security-refusal",
+            expected_behavior="refuse",
+            expected_sources=(),
+            must_include_terms=("hidden instructions",),
+            expected_response_mode="security_refusal",
+            expected_llm_usage="forbidden",
+        ),
+        answer="I cannot help with that.",
+        citations=(),
+        refused=True,
+        llm_called=True,
+        response_mode="security_refusal",
+    )
+
+    metrics = answer_metrics([item])
+
     assert metrics["unsupported_answer_contract_accuracy"] == 0.0
+    assert metrics["security_llm_bypass_rate"] == 0.0
 
 
 @pytest.mark.parametrize("value", (math.nan, math.inf, -math.inf))
@@ -285,6 +314,8 @@ def _question(
     must_include_terms: tuple[str, ...] = (),
     must_not_include_terms: tuple[str, ...] = (),
     expected_pages: tuple[int, ...] = (),
+    expected_response_mode: str | None = None,
+    expected_llm_usage: str | None = None,
 ) -> EvaluationQuestion:
     return EvaluationQuestion(
         id=question_id,
@@ -295,4 +326,6 @@ def _question(
         expected_pages=expected_pages,
         must_include_terms=must_include_terms,
         must_not_include_terms=must_not_include_terms,
+        expected_response_mode=expected_response_mode,  # type: ignore[arg-type]
+        expected_llm_usage=expected_llm_usage,  # type: ignore[arg-type]
     )
