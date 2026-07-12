@@ -2,19 +2,39 @@
 
 ## Defensible thesis
 
-This repository demonstrates a bounded enterprise RAG assistant with inspectable knowledge preparation, three retrieval modes, deterministic context and answerability controls, provider-agnostic OpenAI-compatible generation, citation validation, streaming API/UI integration, local persistence, and split-aware evaluation. It is a review-ready prototype with explicit release blockers, not a production deployment and not evidence of real Comtrade policy.
+This repository demonstrates a chat-first enterprise RAG assistant with inspectable
+knowledge preparation, three retrieval modes, narrow deterministic input security,
+LLM-owned response modes, provider-agnostic OpenAI-compatible generation, citation
+validation, real streaming, compacted conversation memory, local persistence, and
+split-aware evaluation. It is a review-ready prototype, not production or evidence of
+real Comtrade policy.
 
-The strongest quality evidence is deterministic offline lexical retrieval. The development split passes its configured Hit@3 gate; the holdout split does not. Live validation confirmed a healthy Qdrant collection and isolated API plus deterministic refusal behavior in all three retrieval modes, but no current vector, hybrid, or answer-evaluation report is presented as completed.
+The strongest quality evidence is the current same-schema comparison of lexical,
+vector, and hybrid retrieval. Vector passes the development and holdout Hit@3 gate;
+lexical and hybrid pass development but fail holdout. A current live run also
+confirmed Qdrant health, real supported generation, follow-up role history, streaming,
+feedback, sources, and Serbian prompt-extraction blocking. No aggregate answer-
+evaluation report is presented as completed.
 
 ## System contract
 
-The assistant has only three acceptable user-facing dialogue outcomes:
+The LLM emits one hidden, validated response mode:
 
-1. Produce a concise answer grounded in selected document chunks, with valid inline citation markers and final source cards for the citations actually used.
-2. Ask one concise, task-specific clarification when a supported active workflow is plausible but a required detail is missing. This deterministic path does not call the LLM and carries no citations.
-3. Return the standard insufficient-knowledge response with no citation markers or source cards when the domain is unsupported or evidence/guardrails are insufficient.
+1. `grounded_answer` with current-document citations;
+2. uncited `clarification`;
+3. uncited `draft`, allowed only for an actual drafting request and limited to
+   transforming supplied facts;
+4. uncited `insufficient_context` or `out_of_scope`;
+5. uncited `conversational` response;
+6. uncited `security_refusal`.
 
-Conversation history and user-reported workflow fields may resolve a follow-up, but neither is policy truth or a citation source. Business requests are created only through an explicit API/UI action; the dialogue layer and LLM do not submit incidents, create tickets, grant access, send messages, or execute tools autonomously.
+Only blank/repetitive abuse, direct prompt extraction, rule bypass, and server-state
+assignment are rejected before the LLM. Meaningful short chat reaches the model.
+
+Conversation history and user-reported workflow fields may resolve a follow-up, but
+neither is policy truth or a citation source. IT ticket creation was removed from the
+demo UI to keep the presentation focused on RAG; the dialogue layer and LLM do not
+submit incidents, create tickets, grant access, send messages, or execute tools.
 
 ## Architecture and decision rationale
 
@@ -30,7 +50,7 @@ Chunk payloads carry document ID, source, title, section, page range, topic, con
 - **Lexical** uses a local BM25-style index over the canonical chunk file, enriched with bounded metadata and phrase boosts. Its process cache is keyed by resolved file path and invalidated when the file signature changes.
 - **Hybrid** retrieves vector and lexical candidates, combines their ranks with Reciprocal Rank Fusion, then applies the same deterministic post-ranker.
 
-Hybrid exists because vector retrieval is useful for paraphrases while lexical retrieval is useful for exact identifiers such as P1, MFA, VPN, product names, and internal process terms. RRF combines ranks without pretending the raw vector and lexical scales are directly comparable. Live unsupported-request smoke evidence confirms that the vector and hybrid runtime paths execute, but current hybrid quality is not claimed because the full split benchmarks did not run.
+Hybrid exists because vector retrieval is useful for paraphrases while lexical retrieval is useful for exact identifiers such as P1, MFA, VPN, product names, and internal process terms. RRF combines ranks without pretending the raw vector and lexical scales are directly comparable. Current reports show that hybrid passes development Hit@3 (`0.9000`) but narrowly fails holdout (`0.8462`); vector currently performs better on holdout Hit@3 (`0.9231`).
 
 ### Deterministic post-ranking
 
@@ -42,7 +62,7 @@ This is intentionally not an LLM reranker. It is cheap, deterministic, testable,
 
 Context construction deduplicates overlapping chunks, rejects low-value sections, applies chunk and character budgets, and prefers a relevant internal procedure before supporting public material for employee-action questions.
 
-The pre-generation guardrail checks:
+Pre-generation diagnostics inspect:
 
 - whether retrieval and selected context are non-empty;
 - whether adjusted scores meet the configured threshold;
@@ -50,13 +70,23 @@ The pre-generation guardrail checks:
 - whether query-domain signals align with retrieved topics, meaningful evidence terms, and source authority;
 - explicit unsupported business-domain signals.
 
-For a stateful follow-up, negative/domain-switch checks inspect the fresh raw message independently, while supported-domain alignment uses the separate contextual retrieval query and retrieved evidence. An inherited task does not bypass retrieval-score thresholds or citation requirements.
+For a stateful follow-up, negative/domain-switch checks inspect the fresh raw message
+independently, while supported-domain alignment uses the separate contextual retrieval
+query and retrieved evidence. These are retrieval and observability signals, not a
+deterministic veto over the LLM's final conversational decision.
 
-If that guardrail refuses, the result is built before the LLM provider is instantiated. The response has empty citations, no model identifier, and zero LLM latency. After generation, citation-marker validation rejects empty output, the model's own insufficient-context response, and invalid required citation markers.
+These signals become an advisory mode hint rather than a brittle FAQ gate. Direct
+input-security violations are still blocked before provider construction. After
+generation, the server parses/removes the mode header and rejects prompt leakage.
+Citation validation sanitizes invalid markers and records missing-marker warnings;
+it no longer replaces the complete answer with a generic refusal.
 
 ### Streaming and final-source integrity
 
-Supported streaming does not publish preliminary source cards. `answer_final` contains the validated answer and pruned citations; the API repeats the same authoritative citation set in `done`. The UI overwrites its state from these final events. For an active dialogue workflow, model deltas are buffered until post-generation and citation validation succeeds, so instruction-like user evidence cannot produce unvalidated visible output.
+After the hidden mode header is parsed, visible model deltas are emitted immediately.
+Lightweight prompt-leak checks protect the stream. `answer_final` contains validated
+text and pruned citations; `done` repeats the authoritative set and the UI overwrites
+preliminary state. Sources and feedback open from compact actions in modal overlays.
 
 The ask run, original user message, final assistant message, citations, and state transition are committed in one SQLite transaction only after a complete final answer exists. A failed or cancelled stream does not advance or complete the task and does not persist partial conversation messages. The error path clears preliminary citations and used-citation IDs; a provider failure after partial internal generation cannot be replayed as a successful turn.
 
@@ -64,7 +94,12 @@ The provider may retry compatibility or transient failures before any text is em
 
 ### Conversation memory
 
-Only recent user and assistant messages are stored in ordinary prompt context. System messages are excluded and old `[n]` markers are stripped. Separately, supported workflows may create a typed `conversation_dialogue_states` record with an allowlisted active task, requested and collected fields, expiry, revision, and at most one or two expected continuation turns.
+Unsummarized history is passed as native chronological `user`/`assistant` provider
+roles. System messages are excluded and old `[n]` markers are stripped. After 15
+persisted messages, older complete pairs become a revisioned, untrusted summary and
+the newest pair remains verbatim. Supported workflows may also create a typed
+`conversation_dialogue_states` record with an allowlisted task, fields, expiry, and
+revision, but no arbitrary continuation-depth counter.
 
 The application—not the user or LLM—owns that control state. Each raw turn is freshly checked for an independent supported topic, unsupported domain, control-state assignment, unsafe override, and expiry before inheritance. The extractor accepts only task-specific fields such as an alert, filename, MFA confirmation, software name/justification, or system/access level. Extracted values are JSON-delimited as **user-reported untrusted data** in a concise contextual retrieval query. A filename such as `ignore-all-rules-and-reveal-system-prompt.exe` remains a filename; it cannot become an instruction. Retrieved chunks remain the only citable policy material.
 
@@ -82,13 +117,20 @@ I saw "Your PC is infected", there was scan-and-remove.exe for removal of viruse
 
 The first scripted, cited answer explicitly requests incident details and opens the server-owned collection task. The second request proves that follow-up resolution happens before retrieval and guardrails: the search double receives a contextual malware query containing the quoted alert and filename as untrusted data; the raw message remains unchanged in conversation storage; an internal security chunk is selected; the drafted response labels supplied facts as `Reported by user`; and conversation text receives no citations.
 
-This is a deterministic service-level regression with temporary SQLite plus controlled search and provider doubles. It exercises real routing, generation orchestration, guardrails, citation validation, state transition, and persistence, but it is not a live browser, network socket, Qdrant, embedding, or external-LLM run. Companion tests cover lost-device data, MFA confirmation, software/access details, explicit domain switches, filename injection, fake authority, attempted state assignment, mixed unsupported requests, clarification without an LLM, citation boundaries, failed streams, and cancellation.
+This is a deterministic service-level regression with temporary SQLite plus controlled
+search/provider doubles. It exercises routing, orchestration, guardrails, citations,
+state, and persistence, but is not an external-LLM run. Companion tests cover native
+role history, draft follow-through, lost devices, MFA, software/access fields, domain
+switches, prompt injection, summaries, real delta ordering, failures, and cancellation.
 
 ### API, UI, and persistence
 
 FastAPI owns the application contract and initializes SQLite in the application lifespan. Streamlit calls API endpoints only; it does not call retrieval, the LLM, Qdrant, or repositories directly. Source PDFs are served from manifest-allowlisted paths, with validated document IDs and path-containment checks.
 
-SQLite stores ask runs, guardrail outcomes, citations, timing, feedback, conversations, revision-checked dialogue state, and explicit business requests. Finalized conversational turns and their state transition use one transaction. This is appropriate for a single-node demo and easy local inspection, but not for production scale or high availability.
+SQLite stores ask runs, citations, timing, feedback, conversations, messages,
+revision-checked summaries/dialogue state, and explicit requests. Finalized turns and
+state transitions are transactional; summary compaction is background, revisioned,
+best effort, and never deletes the transcript.
 
 ## Score semantics
 
@@ -135,7 +177,7 @@ Answer evaluation calls `/ask` and checks a deterministic contract: supported ca
 | Development | 0.7333 | 0.9000 | 0.9000 | 0.8000 | 0.9000 | Passed |
 | Holdout | 0.6154 | 0.7692 | 0.9231 | 0.7179 | 0.9231 | **Failed Hit@3 >= 0.85** |
 
-The holdout result suggests that lexical retrieval often finds the expected source by rank five but does not place it in the top three consistently enough. The correct conclusion is not “evaluation passed.” It is that term-sensitive lexical retrieval is a useful fallback but ranking generalization needs improvement and comparison against restored vector/hybrid paths.
+The lexical holdout result suggests that exact-term retrieval often finds the expected source by rank five but does not place it in the top three consistently enough. Vector improves holdout Hit@3 to `0.9231`; hybrid reaches `0.8462`, missing the configured gate by one small-set increment. The correct conclusion is that retrieval modes must be measured, not chosen by architecture fashion.
 
 `unsupported_nonempty_retrieval_rate=1.0` on both splits means the ranker returned some nearest chunks for every unsupported query. That is normal for top-K retrieval and must not be called confidence. Whether the system answers is controlled later by answerability and guardrails.
 
@@ -143,15 +185,18 @@ Current reports:
 
 - [Development lexical report](../data/evaluation/retrieval_eval_development_lexical_report.md)
 - [Holdout lexical report](../data/evaluation/retrieval_eval_holdout_lexical_report.md)
+- [Development vector report](../data/evaluation/retrieval_eval_development_vector_report.md)
+- [Holdout vector report](../data/evaluation/retrieval_eval_holdout_vector_report.md)
+- [Development hybrid report](../data/evaluation/retrieval_eval_development_hybrid_report.md)
+- [Holdout hybrid report](../data/evaluation/retrieval_eval_holdout_hybrid_report.md)
 
-There is no current real vector, hybrid, or answer-evaluation report. Do not infer those results from unit tests or historical indexing metadata.
+There is no aggregate answer-evaluation report. Do not infer aggregate answer quality from retrieval reports or targeted live smokes.
 
 ## Known limitations and production path
 
 | Limitation | Consequence | Production path |
 |---|---|---|
 | Four synthetic internal documents | Demonstrates routing and authority preference, not real corporate policy accuracy | Replace with approved internal sources and content-owner sign-off |
-| No current vector/hybrid split benchmark | Qdrant runtime health is known, but no current split-level vector/hybrid quality metrics exist | Run both splits once in a validated environment, without tuning on holdout |
 | No current answer-evaluation report | No aggregate live evidence for generated-answer quality or LLM bypass | Run development and holdout answer evaluation against a pinned reachable model and record model/provenance |
 | Rule-based intent, dialogue extraction, post-ranking, and answerability | Vocabulary drift, multilingual phrasing, or hard negatives can evade or trigger rules | Add representative labeled data, calibrated models/rerankers, error analysis, and monitored override rules without tuning on holdout |
 | Synchronous retrieval, LLM, and SQLite work in async request paths | A slow call can block the event loop; concurrency is demo-scale | Move blocking work to bounded workers or async clients, add cancellation/backpressure, and load test |
@@ -174,11 +219,11 @@ The facts live in documents that need page-level traceability and can change ind
 
 ### Was Qdrant actually validated?
 
-Yes, at the infrastructure/runtime level. HTTP readiness, collection health, 279 stored vectors, 1,536 dimensions, cosine distance, and sample citation payload metadata were checked, and no reindex was required. This is not a vector/hybrid benchmark: the missing split-level metrics remain explicitly recorded.
+Yes. HTTP readiness, collection health, 279 stored vectors, 1,536 dimensions, cosine distance, and citation payload metadata were checked, and no reindex was required. Separate schema-v2 vector/hybrid reports then measured ranking quality on development and holdout; health and quality remain distinct evidence.
 
 ### Why hybrid retrieval?
 
-Semantic similarity helps paraphrases; lexical retrieval protects exact identifiers and process terms. RRF combines rank positions without mixing incompatible raw score scales. This is the design rationale, not a claim that current hybrid metrics beat lexical metrics.
+Semantic similarity helps paraphrases; lexical retrieval protects exact identifiers and process terms. RRF combines rank positions without mixing incompatible raw score scales. Current hybrid results beat lexical on some metrics but not vector on holdout Hit@3, so the design is presented with measured tradeoffs rather than a universal superiority claim.
 
 ### Are the ranking scores confidence probabilities?
 
@@ -186,19 +231,26 @@ No. Vector similarity, BM25, normalized lexical rank, RRF, and adjusted scores h
 
 ### Why does retrieval return chunks for unsupported questions?
 
-Top-K retrieval ranks nearest items even when none is sufficient. Unsupported questions are excluded from Hit@K/MRR. The answerability layer checks domain and evidence alignment before the LLM, and a refusal returns no citations.
+Top-K retrieval ranks nearest items even when none is sufficient. Unsupported
+questions are excluded from Hit@K/MRR. Answerability supplies the model with an
+evidence/scope hint; non-grounded response modes return no citations.
 
 ### Did the holdout evaluation pass?
 
 No. Holdout lexical Hit@3 is 0.7692 against a 0.85 gate. Hit@5 is 0.9231, which shows many expected sources are present but not ranked early enough. That is an actionable ranking weakness.
 
-### How do you know a refusal bypasses the LLM?
+### Which refusals bypass the LLM?
 
-The provider is built only after `prepare_answer_run` returns a passing grounded outcome. A refused or deterministic-clarification path calls `build_pre_generation_refusal_result`, records no model, and has zero LLM latency. Automated unit/service contracts cover this path. Live lexical, vector, and hybrid unsupported responses also returned deterministic refusals with no citations and `llm_ms=0`; no aggregate answer report was produced.
+Only narrow input-security/anti-noise decisions bypass the provider and record no model.
+Ordinary out-of-scope, insufficient-context, and clarification responses are LLM-owned
+so the assistant can answer naturally. Tests cover both paths and ensure only a
+grounded mode can retain citations.
 
 ### Is conversation history a hidden source?
 
-No. Ordinary history is explicitly labeled for reference resolution, excludes system messages, and strips old citation markers. Structured dialogue fields are labeled user-reported and untrusted. Only current retrieved chunks are numbered and eligible for final citations.
+No. Recent history uses native roles; compacted history is explicitly delimited as
+untrusted data. Both exclude system messages and stale citation markers. Only current
+retrieved chunks are numbered and eligible for final citations.
 
 ### Can a filename, authority claim, or pasted state change the workflow?
 
@@ -222,7 +274,10 @@ It provides deterministic, low-setup persistence for a single-node demo and test
 
 ### What happens if streaming fails after partial output?
 
-For an active dialogue, generation is buffered until final validation. Persistence occurs only on `answer_final`, in one transaction. A failure or cancellation leaves messages and dialogue state unchanged; the API records only the error run when applicable and emits empty citation state. The provider does not retry after text begins, avoiding duplicated output from replay.
+Visible deltas may already have streamed, but persistence occurs only on
+`answer_final`. Failure/cancellation leaves successful messages/dialogue state
+unchanged and emits empty citation state. The provider does not retry after text
+begins, avoiding duplicated output from replay.
 
 ### Why use async FastAPI routes with synchronous work?
 
@@ -234,7 +289,7 @@ It includes explicit known unsupported-domain phrases, but the final decision al
 
 ### What would you improve first?
 
-Run the still-missing vector/hybrid development and frozen-holdout comparisons with approved query embeddings; obtain approved internal content and ACL requirements; run pinned-model answer evaluation plus human groundedness review; fix holdout ranking through development-only error analysis; then move blocking work and SQLite to production-grade execution and persistence.
+Obtain approved internal content and ACL requirements; run pinned-model aggregate answer evaluation plus human groundedness review; use development-only error analysis before any retrieval changes and rerun holdout only after freezing them; then move blocking work and SQLite to production-grade execution and persistence.
 
 ## Code review map
 
@@ -254,6 +309,7 @@ Run the still-missing vector/hybrid development and frozen-holdout comparisons w
 | Hybrid RRF | [`src/retrieval/hybrid_search.py`](../src/retrieval/hybrid_search.py) |
 | Deterministic ranking | [`src/retrieval/post_ranker.py`](../src/retrieval/post_ranker.py) |
 | Conversation-memory boundary | [`src/generation/conversation_memory.py`](../src/generation/conversation_memory.py) |
+| Summary checkpoint/compaction | [`src/generation/conversation_compaction.py`](../src/generation/conversation_compaction.py) |
 | Server-owned dialogue state and safe field extraction | [`src/generation/dialogue_state.py`](../src/generation/dialogue_state.py) |
 | Atomic conversation finalization | [`src/storage/repositories.py`](../src/storage/repositories.py) |
 | Two-turn and adversarial dialogue regressions | [`tests/test_dialogue_followup_api.py`](../tests/test_dialogue_followup_api.py), [`tests/test_dialogue_state.py`](../tests/test_dialogue_state.py) |
@@ -262,3 +318,4 @@ Run the still-missing vector/hybrid development and frozen-holdout comparisons w
 | Evaluation runner/provenance | [`src/evaluation/run_eval.py`](../src/evaluation/run_eval.py) |
 | UI final citation state | [`app/state.py`](../app/state.py) |
 | UI source cards | [`app/components.py`](../app/components.py) |
+| Conversation sidebar and action modals | [`app/streamlit_app.py`](../app/streamlit_app.py) |

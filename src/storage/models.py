@@ -114,6 +114,16 @@ class ConversationRecord:
 
 
 @dataclass(frozen=True)
+class ConversationListRecord:
+    id: str
+    title: str | None
+    created_at: str
+    updated_at: str
+    message_count: int
+    preview: str | None
+
+
+@dataclass(frozen=True)
 class ConversationMessageCreate:
     conversation_id: str
     role: Literal["user", "assistant", "system"]
@@ -139,6 +149,16 @@ class ConversationMessageRecord:
 class ConversationDialogueStateRecord:
     conversation_id: str
     state: dict[str, Any]
+    revision: int
+    created_at: str
+    updated_at: str
+
+
+@dataclass(frozen=True)
+class ConversationSummaryRecord:
+    conversation_id: str
+    summary_text: str
+    summarized_message_count: int
     revision: int
     created_at: str
     updated_at: str

@@ -6,6 +6,7 @@ import sys
 from typing import Any
 
 from src.config import (
+    get_env_float,
     get_env_int,
     get_env_str,
     load_environment,
@@ -87,6 +88,7 @@ def run_semantic_search_with_diagnostics(
     store = QdrantVectorStore(
         qdrant_url=get_env_str("QDRANT_URL", "http://localhost:6333"),
         collection_name=get_env_str("QDRANT_COLLECTION", "enterprise_knowledge"),
+        timeout_seconds=get_env_float("QDRANT_TIMEOUT_SECONDS", 1.5),
     )
     with timer.stage("embedding_ms"):
         query_vector = provider.embed_query(query)

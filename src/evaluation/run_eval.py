@@ -36,6 +36,7 @@ from src.retrieval.models import (
     SemanticSearchDiagnostics,
     SemanticSearchRun,
 )
+from src.retrieval.multilingual_query import expand_multilingual_query
 from src.retrieval.post_ranker import post_rank_results
 from src.retrieval.query_intent import classify_query
 from src.retrieval.semantic_search import run_semantic_search_with_diagnostics
@@ -365,6 +366,7 @@ def _run_retrieval(
     top_k: int,
     candidate_k: int,
 ) -> SemanticSearchRun:
+    query = expand_multilingual_query(query).effective_query
     filters = SearchFilters()
     if retrieval_mode == "vector":
         return run_semantic_search_with_diagnostics(

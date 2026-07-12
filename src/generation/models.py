@@ -208,7 +208,7 @@ class AnswerRunConfig:
     debug: bool = False
     use_post_ranking: bool = True
     temperature: float = 0.1
-    max_tokens: int = 900
+    max_tokens: int = 700
     min_vector_score: float = 0.25
     min_adjusted_score: float = 0.30
     require_citations: bool = True

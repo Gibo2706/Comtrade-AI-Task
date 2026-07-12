@@ -148,14 +148,28 @@ development and holdout datasets. `tests/test_dialogue_followup_api.py` runs the
 ASGI application with temporary SQLite storage and the production answer service,
 while deterministic fake search and LLM providers make the assertions repeatable.
 It covers the exact malware-detail continuation, contextual retrieval before
-answerability, clarification without an LLM call, a fresh unsupported-domain
-switch, citation ownership, and failed/cancelled-stream state semantics.
+answerability, native role-based history, LLM-owned clarification/out-of-scope
+modes, draft follow-through, citation ownership, and failed/cancelled-stream
+state semantics. Separate tests cover 15-message compaction and summary/tail use.
 
 These tests are service-contract evidence only. They are not a live browser or
 bound-port API smoke test, do not measure a real model's answer quality, do not
 call an external LLM, and do not produce an `answer_eval_<split>_report` artifact.
 The retrieval-only development and holdout reports remain single-turn evidence;
 dialogue state is absent from those rows.
+
+### Serbian multilingual retrieval smoke
+
+`data/evaluation/questions_serbian.jsonl` is a small 11-question supported-only
+development set covering Serbian Latin, Serbian Cyrillic, phishing, malware, lost
+devices, MFA, software, access, SLA, and data handling. The evaluation runner applies
+the same bounded Serbian-to-English domain aliases used by the online answer service.
+
+Its lexical, vector, and hybrid reports are useful implementation evidence for
+cross-language retrieval over the English corpus; all three achieved
+Hit@1/Hit@3/Hit@5/MRR `1.0000`. It is deliberately not called a Serbian holdout
+benchmark: the vocabulary map and this dataset were developed together, there are
+no refusal cases, and 11 questions cannot establish general language quality.
 
 ## Reports, provenance, and quality gates
 

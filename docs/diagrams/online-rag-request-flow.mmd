@@ -1,49 +1,42 @@
 flowchart TD
     USER["Raw untrusted user message"] --> API["FastAPI validation"]
-    API --> CONVERSATION{"Known conversation and memory enabled"}
-
-    CONVERSATION -->|yes| LOAD["Load bounded history and revisioned expiring dialogue state"]
-    CONVERSATION -->|no| RAWCHECK["Fresh raw-message domain check"]
-    LOAD --> RAWCHECK
-
-    RAWCHECK --> SWITCH{"Valid active-task continuation"}
-    SWITCH -->|yes| EXTRACT["Extract only task-allowlisted user-reported facts"]
-    SWITCH -->|no or domain switch| RAWQUERY["Use raw question; do not inherit task"]
-    EXTRACT --> CONTEXTQUERY["Build fixed-template contextual retrieval query with delimited untrusted data"]
-
-    RAWQUERY --> INTENT["Classify query intent"]
-    CONTEXTQUERY --> INTENT
-    INTENT --> MODE{"Requested retrieval mode"}
-
-    MODE -->|lexical, verified local path| LEX["Cached BM25-style search over chunks.jsonl"]
-    MODE -->|vector, optional external path| VEC["Query embedding and Qdrant cosine search"]
-    MODE -->|hybrid, optional external path| HYBRID["Vector and lexical candidates"]
-    HYBRID --> RRF["Reciprocal rank fusion"]
-
+    API --> MEMORY{"Known persisted conversation"}
+    MEMORY -->|yes| LOAD["Load revisioned summary, unsummarized role tail, and expiring dialogue state"]
+    MEMORY -->|no| INPUT["Narrow anti-noise and prompt-extraction guard"]
+    LOAD --> INPUT
+    INPUT -->|blocked| SAFE["Safe security refusal; no LLM or citations"]
+    INPUT -->|allowed| STATE{"Valid workflow continuation"}
+    STATE -->|yes| EXTRACT["Extract task-allowlisted user-reported facts"]
+    STATE -->|no or switch| RAW["Use raw question without inherited task"]
+    EXTRACT --> QUERY["Contextual retrieval query with delimited untrusted facts"]
+    RAW --> MULTI["Serbian Latin/Cyrillic detection plus bounded English retrieval aliases"]
+    QUERY --> MULTI
+    MULTI --> MODE{"Retrieval mode"}
+    MODE -->|lexical| LEX["Cached BM25-style local search"]
+    MODE -->|vector| VEC["Embedding plus Qdrant cosine search"]
+    MODE -->|hybrid| BOTH["Vector and lexical candidates"]
+    BOTH --> RRF["Reciprocal rank fusion"]
+    VEC -.->|configured failure fallback| LEX
     LEX --> RANK["Deterministic post-ranking"]
     VEC --> RANK
     RRF --> RANK
-    RANK --> EVIDENCE["Bounded document context and request-local citation IDs"]
-    EVIDENCE --> GUARD["Answerability uses raw message, contextual query, active task, and selected evidence"]
-
-    GUARD -->|unsupported| REFUSE["Deterministic refusal; no LLM; empty citations"]
-    GUARD -->|supported but incomplete| CLARIFY["Deterministic task clarification; no LLM; empty citations"]
-    GUARD -->|grounded| PROMPT["Static rules + retrieved documents + labelled user-reported facts"]
-    LOAD -.->|bounded history; never evidence| PROMPT
-    PROMPT --> LLM["OpenAI-compatible LLM"]
-    LLM --> VALIDATE{"Citation and post-generation validation pass"}
-    VALIDATE -->|no| REFUSE
-    VALIDATE -->|yes| FINAL["Accepted answer with used document citations only"]
-
-    REFUSE --> TRANSITION["Compute preserve, upsert, or delete state transition"]
-    CLARIFY --> TRANSITION
-    FINAL --> TRANSITION
-    TRANSITION --> COMMIT["Atomic finalization: one run, original user message, final assistant message, CAS state transition"]
-    COMMIT --> RESPONSE["JSON or authoritative answer_final and done SSE events"]
+    RANK --> CONTEXT["Bounded current evidence and request-local citation IDs"]
+    CONTEXT --> HINT["Scope, evidence, score, and workflow diagnostics produce advisory mode hint"]
+    LOAD -.->|native user and assistant roles; summary is untrusted data| PROMPT
+    HINT --> PROMPT["System rules plus role history plus current retrieved context"]
+    PROMPT --> LLM["OpenAI-compatible LLM selects hidden response mode"]
+    LLM --> STREAM["Parse hidden header and emit visible answer deltas"]
+    STREAM --> VALIDATE{"Prompt-leak, response-mode, and citation validation"}
+    VALIDATE -->|valid| FINAL["Authoritative final text and used citations only"]
+    VALIDATE -->|invalid| SAFE
+    SAFE --> COMMIT["Atomic completed turn and CAS dialogue transition"]
+    FINAL --> COMMIT
+    COMMIT --> COMPACT{"15 unsummarized messages reached"}
+    COMPACT -->|yes, background| SUMMARY["Revisioned cumulative summary; preserve full transcript and newest tail"]
+    COMPACT -->|no| RESPONSE["JSON or answer_final plus done SSE"]
+    SUMMARY --> RESPONSE
     RESPONSE --> USER
-
-    MODE -->|dependency failure| ERROR["Safe API or stream error"]
+    MODE -->|terminal dependency failure| ERROR["Safe API or SSE error; clear preliminary citations"]
     LLM -->|terminal failure| ERROR
-    ERROR --> RESET["Clear partial client citations; do not persist messages or change dialogue state"]
-    RESET --> USER
-    API -->|stream cancelled before answer_final| CANCEL["No final persistence; state and messages unchanged"]
+    ERROR --> USER
+    API -->|cancel before answer_final| CANCEL["No successful messages or state transition persisted"]

@@ -100,7 +100,7 @@ def _answer_options_from_request(request: AskRequest) -> AnswerOptions:
         show_context=False,
         use_post_ranking=not request.no_post_ranking,
         temperature=get_env_float("LLM_TEMPERATURE", 0.1),
-        max_tokens=get_env_int("LLM_MAX_TOKENS", 2500),
+        max_tokens=get_env_int("LLM_MAX_TOKENS", 700),
         min_vector_score=get_env_float("RAG_MIN_VECTOR_SCORE", 0.25),
         min_adjusted_score=get_env_float("RAG_MIN_ADJUSTED_SCORE", 0.30),
         require_citations=get_env_bool("RAG_REQUIRE_CITATIONS", True),

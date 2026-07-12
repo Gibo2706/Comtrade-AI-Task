@@ -199,6 +199,15 @@ class ConversationResponse(BaseModel):
     updated_at: str
 
 
+class ConversationListItem(ConversationResponse):
+    message_count: int = 0
+    preview: str | None = None
+
+
+class ConversationListResponse(BaseModel):
+    conversations: list[ConversationListItem] = Field(default_factory=list)
+
+
 class ConversationMessageResponse(BaseModel):
     id: str
     conversation_id: str

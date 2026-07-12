@@ -36,6 +36,17 @@ def test_citation_validator_warns_when_answer_has_no_citations() -> None:
     assert "Answer contains no valid citation markers." in validation.warnings
 
 
+def test_citation_validator_removes_internal_source_id_marker_but_keeps_numeric_citation() -> None:
+    validation = validate_citation_markers(
+        "Follow these steps [int_internal_security_escalation_matrix] [1].",
+        [_citation()],
+    )
+
+    assert validation.answer_text == "Follow these steps [1]."
+    assert validation.used_citation_ids == (1,)
+    assert "Removed internal source identifier markers" in validation.warnings[0]
+
+
 def test_sources_render_only_used_citations() -> None:
     citations = [_citation(1), _citation(2), _citation(3)]
 

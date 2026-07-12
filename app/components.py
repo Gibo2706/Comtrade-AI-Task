@@ -8,6 +8,54 @@ from app import api_client
 from app.state import feedback_was_submitted, mark_feedback_submitted
 
 
+TYPING_INDICATOR_HTML = """
+<style>
+.assistant-typing {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.32rem;
+    min-height: 1.5rem;
+    padding: 0.2rem 0.1rem;
+}
+.assistant-typing__dot {
+    animation: assistant-typing-bounce 1.2s infinite ease-in-out;
+    background: currentColor;
+    border-radius: 50%;
+    height: 0.42rem;
+    opacity: 0.45;
+    width: 0.42rem;
+}
+.assistant-typing__dot:nth-child(2) { animation-delay: 0.16s; }
+.assistant-typing__dot:nth-child(3) { animation-delay: 0.32s; }
+@keyframes assistant-typing-bounce {
+    0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+    30% { opacity: 1; transform: translateY(-0.28rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .assistant-typing__dot { animation: none; opacity: 0.7; }
+}
+</style>
+<div class="assistant-typing" role="status" aria-label="Assistant is typing">
+  <span class="assistant-typing__dot"></span>
+  <span class="assistant-typing__dot"></span>
+  <span class="assistant-typing__dot"></span>
+</div>
+"""
+CONVERSATION_LABEL_MAX_LENGTH = 42
+
+
+def render_typing_indicator(placeholder: Any) -> None:
+    placeholder.markdown(TYPING_INDICATOR_HTML, unsafe_allow_html=True)
+
+
+def conversation_label(conversation: dict[str, Any]) -> str:
+    value = conversation.get("title") or conversation.get("preview") or "Untitled conversation"
+    compact = " ".join(str(value).split())
+    if len(compact) <= CONVERSATION_LABEL_MAX_LENGTH:
+        return compact
+    return f"{compact[: CONVERSATION_LABEL_MAX_LENGTH - 1].rstrip()}…"
+
+
 def render_source_cards(
     base_url: str,
     citations: list[dict[str, Any]],
@@ -98,62 +146,6 @@ def render_feedback_controls(
             st.error(result.error or "Feedback could not be stored.")
 
 
-def render_request_form(
-    base_url: str,
-    state: MutableMapping[str, Any],
-    ask_run_id: str | None,
-    *,
-    key_prefix: str,
-) -> None:
-    import streamlit as st
-
-    if not ask_run_id:
-        return
-
-    with st.expander("Create IT request from this answer", expanded=False):
-        request_type = st.selectbox(
-            "Request type",
-            ["software", "access", "security_incident", "hardware", "general_it"],
-            key=f"{key_prefix}_request_type",
-        )
-        requester_name = st.text_input("Requester name", key=f"{key_prefix}_requester_name")
-        requester_email = st.text_input("Requester email", key=f"{key_prefix}_requester_email")
-        title = st.text_input("Title", key=f"{key_prefix}_request_title")
-        description = st.text_area("Description", key=f"{key_prefix}_request_description")
-        priority = st.selectbox(
-            "Priority",
-            ["low", "normal", "high", "urgent"],
-            index=1,
-            key=f"{key_prefix}_request_priority",
-        )
-        metadata = _metadata_fields(request_type, key_prefix)
-
-        if st.button("Create request", key=f"{key_prefix}_create_request"):
-            payload = {
-                "request_type": request_type,
-                "requester_name": requester_name or None,
-                "requester_email": requester_email or None,
-                "title": title,
-                "description": description,
-                "priority": priority,
-                "source_ask_run_id": ask_run_id,
-                "metadata": metadata,
-            }
-            result = api_client.create_business_request(base_url, payload)
-            if result.ok:
-                request_id = str(result.data.get("request_id", ""))
-                st.success(f"Request submitted: {request_id}")
-                if request_id:
-                    detail = api_client.get_business_request(base_url, request_id)
-                    state["request_detail"] = detail.data if detail.ok else None
-            else:
-                st.error(result.error or "Request could not be created.")
-
-    if state.get("request_detail"):
-        with st.expander("Latest request detail"):
-            st.json(state["request_detail"])
-
-
 def build_source_pdf_url(base_url: str, citation: dict[str, Any]) -> str | None:
     explicit_url = citation.get("open_url") or citation.get("source_pdf_url")
     if explicit_url:
@@ -204,27 +196,6 @@ def format_timing_caption(timing: dict[str, Any]) -> str | None:
     if llm_ms is not None:
         parts.append(f"LLM {llm_ms / 1000:.1f}s")
     return " · ".join(parts) if parts else None
-
-
-def _metadata_fields(request_type: str, key_prefix: str) -> dict[str, Any]:
-    import streamlit as st
-
-    metadata: dict[str, Any] = {}
-    if request_type == "software":
-        metadata["software_name"] = st.text_input("Software name", key=f"{key_prefix}_software_name")
-        metadata["business_justification"] = st.text_input(
-            "Business justification",
-            key=f"{key_prefix}_business_justification",
-        )
-    elif request_type == "access":
-        metadata["system_name"] = st.text_input("System name", key=f"{key_prefix}_system_name")
-        metadata["access_level"] = st.text_input("Access level", key=f"{key_prefix}_access_level")
-    elif request_type == "security_incident":
-        metadata["incident_time"] = st.text_input("Incident time", key=f"{key_prefix}_incident_time")
-        metadata["affected_asset"] = st.text_input("Affected asset", key=f"{key_prefix}_affected_asset")
-    elif request_type == "hardware":
-        metadata["hardware_type"] = st.text_input("Hardware type", key=f"{key_prefix}_hardware_type")
-    return {key: value for key, value in metadata.items() if value}
 
 
 def _pages(citation: dict[str, Any]) -> str | None:

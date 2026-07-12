@@ -53,6 +53,13 @@ SECURITY_INCIDENT_PATTERNS = (
     "credentials",
     "password compromised",
     "suspicious mfa",
+    "suspected mfa",
+    "unexpected mfa",
+    "unrecognized mfa",
+    "unrecognised mfa",
+    "unsolicited mfa",
+    "unexpected authenticator",
+    "unrecognized authenticator",
     "data leak",
     "accidental sharing",
 )
@@ -199,11 +206,11 @@ def _is_security_incident_query(normalized: str, is_procedural: bool) -> bool:
 
 def _is_lost_or_stolen_device_query(normalized: str) -> bool:
     device_terms = r"(?:company\s+|work\s+)?(?:laptop|device|phone|mobile|tablet)"
-    lost_or_stolen = r"(?:lost|stolen)"
+    lost_or_stolen = r"(?:lost|stole|stolen)"
     return bool(
         re.search(rf"\b{lost_or_stolen}\b(?:\W+\w+){{0,5}}\W+\b{device_terms}\b", normalized)
         or re.search(
-            rf"\b{device_terms}\b(?:\W+\w+){{0,5}}\W+\b(?:was|is|got|has\s+been)?\s*stolen\b",
+            rf"\b{device_terms}\b(?:\W+\w+){{0,5}}\W+\b(?:was|is|got|has\s+been)?\s*(?:stole|stolen)\b",
             normalized,
         )
     )

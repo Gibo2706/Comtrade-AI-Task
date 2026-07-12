@@ -38,7 +38,10 @@ def test_refused_answer_formats_sources_as_insufficient() -> None:
 
     result = generate_answer(
         config,
-        llm_provider=FakeProvider("This should not be called [1]."),
+        llm_provider=FakeProvider(
+            "RESPONSE_MODE: insufficient_context\n\n"
+            "I don't have enough information in this knowledge base to answer that."
+        ),
         search_fn=fake_low_score_search,
     )
     output = format_human_output(result, include_debug=True)
@@ -61,19 +64,22 @@ def test_refused_json_result_keeps_retrieval_but_empties_citations() -> None:
 
     result = generate_answer(
         config,
-        llm_provider=FakeProvider("This should not be called [1]."),
+        llm_provider=FakeProvider(
+            "RESPONSE_MODE: insufficient_context\n\n"
+            "I don't have enough information in this knowledge base to answer that."
+        ),
         search_fn=fake_low_score_search,
     )
 
     assert result["citations"] == []
     assert result["guardrails"]["refused"] is True
-    assert result["guardrails"]["reason"] == "unsupported_business_domain"
+    assert result["guardrails"]["reason"] == "llm_insufficient_context"
     assert result["retrieval"]["selected_context_chunk_count"] == 1
     assert result["retrieval"]["retrieved_chunks"][0]["chunk_id"]
     assert result["retrieval"]["answerability_supported"] is False
 
 
-def test_unsupported_business_question_refuses_with_no_citations_before_llm() -> None:
+def test_unsupported_business_question_is_declined_by_llm_without_citations() -> None:
     config = AnswerRunConfig(
         question="How can I get a company car here?",
         top_k=1,
@@ -84,22 +90,23 @@ def test_unsupported_business_question_refuses_with_no_citations_before_llm() ->
 
     result = generate_answer(
         config,
-        llm_provider=FailingProvider(),
+        llm_provider=FakeProvider(
+            "RESPONSE_MODE: out_of_scope\n\n"
+            "I can help with enterprise IT and security questions, but not company cars."
+        ),
         search_fn=fake_high_score_unrelated_search,
     )
 
-    assert result["answer"] == (
-        "I do not have enough information in the available knowledge base to answer that reliably."
-    )
+    assert "company cars" in result["answer"]
     assert result["citations"] == []
     assert result["used_citation_ids"] == []
     assert result["guardrails"]["refused"] is True
-    assert result["guardrails"]["reason"] == "unsupported_business_domain"
+    assert result["guardrails"]["reason"] == "llm_out_of_scope"
     assert result["guardrails"]["metadata"]["answerability_query_domain_terms"] == [
         "company car"
     ]
     assert "[1]" not in result["answer"]
-    assert result["llm"]["prompt_tokens"] is None
+    assert result["llm"]["prompt_tokens"] == 10
 
 
 class FakeProvider:
@@ -123,19 +130,6 @@ class FakeProvider:
             completion_tokens=8,
             total_tokens=18,
         )
-
-
-class FailingProvider:
-    provider_name = "fake"
-    model_name = "fake-model"
-
-    def generate(
-        self,
-        messages: list[dict[str, str]],
-        temperature: float,
-        max_tokens: int,
-    ) -> LLMResponse:
-        raise AssertionError("LLM should not be called for unsupported questions")
 
 
 def fake_search(

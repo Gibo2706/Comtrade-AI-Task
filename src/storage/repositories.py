@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import uuid
 from pathlib import Path
@@ -15,9 +16,11 @@ from src.storage.models import (
     BusinessRequestRecord,
     ConversationCreate,
     ConversationDialogueStateRecord,
+    ConversationListRecord,
     ConversationMessageCreate,
     ConversationMessageRecord,
     ConversationRecord,
+    ConversationSummaryRecord,
     DialogueStateTransition,
     FeedbackCreate,
     FeedbackRecord,
@@ -27,10 +30,16 @@ from src.storage.models import (
 
 
 MAX_DIALOGUE_STATE_JSON_BYTES = 64 * 1024
+MAX_CONVERSATION_SUMMARY_CHARS = 16_000
+MAX_CONVERSATION_TITLE_CHARS = 80
 
 
 class DialogueStateConflictError(RuntimeError):
     """Raised when a dialogue-state compare-and-swap precondition fails."""
+
+
+class ConversationSummaryConflictError(RuntimeError):
+    """Raised when a conversation-summary compare-and-swap precondition fails."""
 
 
 class AppRepository:
@@ -248,12 +257,146 @@ class AppRepository:
             ).fetchone()
         return _conversation_from_row(row) if row else None
 
+    def list_conversations(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[ConversationListRecord]:
+        normalized_limit = max(1, int(limit))
+        normalized_offset = max(0, int(offset))
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT
+                    c.*,
+                    (
+                        SELECT COUNT(*)
+                        FROM conversation_messages AS counted_message
+                        WHERE counted_message.conversation_id = c.id
+                    ) AS message_count,
+                    (
+                        SELECT latest_message.content
+                        FROM conversation_messages AS latest_message
+                        WHERE latest_message.conversation_id = c.id
+                        ORDER BY latest_message.created_at DESC, latest_message.rowid DESC
+                        LIMIT 1
+                    ) AS preview
+                FROM conversations AS c
+                ORDER BY c.updated_at DESC, c.rowid DESC
+                LIMIT ? OFFSET ?
+                """,
+                (normalized_limit, normalized_offset),
+            ).fetchall()
+        return [_conversation_list_from_row(row) for row in rows]
+
     def get_conversation_dialogue_state(
         self,
         conversation_id: str,
     ) -> ConversationDialogueStateRecord | None:
         with self._connect() as connection:
             return _get_conversation_dialogue_state(connection, conversation_id)
+
+    def get_conversation_summary(
+        self,
+        conversation_id: str,
+    ) -> ConversationSummaryRecord | None:
+        with self._connect() as connection:
+            return _get_conversation_summary(connection, conversation_id)
+
+    def set_conversation_summary(
+        self,
+        conversation_id: str,
+        *,
+        summary_text: str,
+        summarized_message_count: int,
+        expected_revision: int,
+    ) -> ConversationSummaryRecord:
+        _validate_expected_revision(expected_revision)
+        normalized_summary = _normalized_conversation_summary(summary_text)
+        normalized_count = int(summarized_message_count)
+        if normalized_count <= 0:
+            raise ValueError("summarized_message_count must be positive")
+
+        with self._connect() as connection:
+            _require_conversation(connection, conversation_id)
+            total_message_count = _conversation_message_count(connection, conversation_id)
+            if normalized_count > total_message_count:
+                raise ValueError(
+                    "summarized_message_count cannot exceed stored message count"
+                )
+            current = _get_conversation_summary(connection, conversation_id)
+            if expected_revision == 0:
+                if current is not None:
+                    raise ConversationSummaryConflictError(
+                        "Conversation summary already exists; expected revision 0"
+                    )
+                revision = 1
+                now = _utc_now()
+                try:
+                    connection.execute(
+                        """
+                        INSERT INTO conversation_summaries (
+                            conversation_id,
+                            summary_text,
+                            summarized_message_count,
+                            revision,
+                            created_at,
+                            updated_at
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            conversation_id,
+                            normalized_summary,
+                            normalized_count,
+                            revision,
+                            now,
+                            now,
+                        ),
+                    )
+                except sqlite3.IntegrityError as exc:
+                    raise ConversationSummaryConflictError(
+                        "Conversation summary was created concurrently"
+                    ) from exc
+            else:
+                if current is None or current.revision != expected_revision:
+                    raise ConversationSummaryConflictError(
+                        f"Conversation summary revision conflict; expected {expected_revision}"
+                    )
+                if normalized_count <= current.summarized_message_count:
+                    raise ValueError(
+                        "summarized_message_count must advance the existing summary"
+                    )
+                revision = expected_revision + 1
+                now = _utc_now()
+                cursor = connection.execute(
+                    """
+                    UPDATE conversation_summaries
+                    SET summary_text = ?,
+                        summarized_message_count = ?,
+                        revision = ?,
+                        updated_at = ?
+                    WHERE conversation_id = ? AND revision = ?
+                    """,
+                    (
+                        normalized_summary,
+                        normalized_count,
+                        revision,
+                        now,
+                        conversation_id,
+                        expected_revision,
+                    ),
+                )
+                if cursor.rowcount != 1:
+                    raise ConversationSummaryConflictError(
+                        f"Conversation summary revision conflict; expected {expected_revision}"
+                    )
+
+            stored = _get_conversation_summary(connection, conversation_id)
+            if stored is None or stored.revision != revision:
+                raise RuntimeError("Stored conversation summary could not be read back")
+            return stored
 
     def set_conversation_dialogue_state(
         self,
@@ -309,6 +452,12 @@ class AppRepository:
                 message_id=message_id,
                 created_at=now,
             )
+            if message.role == "user":
+                _set_conversation_title_if_blank(
+                    connection,
+                    conversation_id=message.conversation_id,
+                    first_user_message=message.content,
+                )
             connection.execute(
                 "UPDATE conversations SET updated_at = ? WHERE id = ?",
                 (now, message.conversation_id),
@@ -370,6 +519,11 @@ class AppRepository:
                 transition=transition,
                 now=now,
             )
+            _set_conversation_title_if_blank(
+                connection,
+                conversation_id=conversation_id,
+                first_user_message=original_user_message,
+            )
             connection.execute(
                 "UPDATE conversations SET updated_at = ? WHERE id = ?",
                 (now, conversation_id),
@@ -418,6 +572,28 @@ class AppRepository:
                 (conversation_id, max(1, int(limit))),
             ).fetchall()
         return list(reversed([_conversation_message_from_row(row) for row in rows]))
+
+    def list_conversation_messages_after_count(
+        self,
+        conversation_id: str,
+        *,
+        message_count: int,
+        limit: int | None = None,
+    ) -> list[ConversationMessageRecord]:
+        normalized_offset = max(0, int(message_count))
+        normalized_limit = -1 if limit is None else max(1, int(limit))
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT *
+                FROM conversation_messages
+                WHERE conversation_id = ?
+                ORDER BY created_at ASC, rowid ASC
+                LIMIT ? OFFSET ?
+                """,
+                (conversation_id, normalized_limit, normalized_offset),
+            ).fetchall()
+        return [_conversation_message_from_row(row) for row in rows]
 
     def get_stats(self) -> StorageStats:
         with self._connect() as connection:
@@ -562,6 +738,25 @@ def _insert_conversation_message(
     return _conversation_message_from_row(row)
 
 
+def _set_conversation_title_if_blank(
+    connection: sqlite3.Connection,
+    *,
+    conversation_id: str,
+    first_user_message: str,
+) -> None:
+    title = _conversation_title(first_user_message)
+    if not title:
+        return
+    connection.execute(
+        """
+        UPDATE conversations
+        SET title = ?
+        WHERE id = ? AND (title IS NULL OR TRIM(title) = '')
+        """,
+        (title, conversation_id),
+    )
+
+
 def _get_conversation_dialogue_state(
     connection: sqlite3.Connection,
     conversation_id: str,
@@ -571,6 +766,17 @@ def _get_conversation_dialogue_state(
         (conversation_id,),
     ).fetchone()
     return _conversation_dialogue_state_from_row(row) if row else None
+
+
+def _get_conversation_summary(
+    connection: sqlite3.Connection,
+    conversation_id: str,
+) -> ConversationSummaryRecord | None:
+    row = connection.execute(
+        "SELECT * FROM conversation_summaries WHERE conversation_id = ?",
+        (conversation_id,),
+    ).fetchone()
+    return _conversation_summary_from_row(row) if row else None
 
 
 def _upsert_conversation_dialogue_state(
@@ -751,6 +957,32 @@ def _validate_expected_revision(expected_revision: int | None) -> None:
         raise ValueError("expected_revision cannot be negative")
 
 
+def _normalized_conversation_summary(value: str) -> str:
+    normalized = str(value or "").strip()
+    if not normalized:
+        raise ValueError("summary_text cannot be blank")
+    if len(normalized) > MAX_CONVERSATION_SUMMARY_CHARS:
+        raise ValueError(
+            f"summary_text cannot exceed {MAX_CONVERSATION_SUMMARY_CHARS} characters"
+        )
+    return normalized
+
+
+def _conversation_message_count(
+    connection: sqlite3.Connection,
+    conversation_id: str,
+) -> int:
+    row = connection.execute(
+        """
+        SELECT COUNT(*) AS value
+        FROM conversation_messages
+        WHERE conversation_id = ?
+        """,
+        (conversation_id,),
+    ).fetchone()
+    return int(row["value"] if row else 0)
+
+
 def _target_dialogue_state_revision(
     *,
     current: ConversationDialogueStateRecord | None,
@@ -875,6 +1107,20 @@ def _conversation_from_row(row: sqlite3.Row) -> ConversationRecord:
     )
 
 
+def _conversation_list_from_row(row: sqlite3.Row) -> ConversationListRecord:
+    preview = re.sub(r"\s+", " ", str(row["preview"] or "")).strip()
+    if len(preview) > 160:
+        preview = f"{preview[:157].rstrip()}..."
+    return ConversationListRecord(
+        id=row["id"],
+        title=row["title"],
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+        message_count=int(row["message_count"] or 0),
+        preview=preview or None,
+    )
+
+
 def _conversation_dialogue_state_from_row(
     row: sqlite3.Row,
 ) -> ConversationDialogueStateRecord:
@@ -893,6 +1139,17 @@ def _conversation_dialogue_state_from_row(
     )
 
 
+def _conversation_summary_from_row(row: sqlite3.Row) -> ConversationSummaryRecord:
+    return ConversationSummaryRecord(
+        conversation_id=row["conversation_id"],
+        summary_text=row["summary_text"],
+        summarized_message_count=int(row["summarized_message_count"]),
+        revision=int(row["revision"]),
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+    )
+
+
 def _conversation_message_from_row(row: sqlite3.Row) -> ConversationMessageRecord:
     return ConversationMessageRecord(
         id=row["id"],
@@ -904,6 +1161,16 @@ def _conversation_message_from_row(row: sqlite3.Row) -> ConversationMessageRecor
         timing=_json_loads(row["timing_json"], {}),
         created_at=row["created_at"],
     )
+
+
+def _conversation_title(first_user_message: str) -> str:
+    normalized = re.sub(r"\s+", " ", str(first_user_message or "")).strip()
+    if len(normalized) <= MAX_CONVERSATION_TITLE_CHARS:
+        return normalized
+    shortened = normalized[: MAX_CONVERSATION_TITLE_CHARS - 3].rstrip()
+    if " " in shortened:
+        shortened = shortened.rsplit(" ", 1)[0].rstrip()
+    return f"{shortened}..." if shortened else normalized[:MAX_CONVERSATION_TITLE_CHARS]
 
 
 def _count(connection: sqlite3.Connection, table_name: str) -> int:

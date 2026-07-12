@@ -5,7 +5,7 @@ import time
 from collections.abc import Iterator
 from typing import Any
 
-from src.config import get_env_bool, get_env_str
+from src.config import get_env_bool, get_env_float, get_env_int, get_env_str
 from src.llm.base import ChatMessage, LLMResponse, LLMStreamDelta
 
 
@@ -28,16 +28,42 @@ class OpenAICompatibleProvider:
         base_url: str | None = None,
         api_key: str | None = None,
         model_name: str | None = None,
-        max_retries: int = 3,
-        backoff_seconds: float = 1.0,
+        max_retries: int | None = None,
+        backoff_seconds: float | None = None,
+        request_timeout_seconds: float | None = None,
+        reasoning_effort: str | None = None,
+        verbosity: str | None = None,
         stream_include_usage: bool | None = None,
         client: Any | None = None,
     ) -> None:
         self._base_url = (base_url or get_env_str("LLM_BASE_URL", DEFAULT_LLM_BASE_URL)).strip()
         self._api_key = _configured_value(api_key, "LLM_API_KEY")
         self._model_name = _configured_value(model_name, "LLM_MODEL")
-        self._max_retries = max_retries
-        self._backoff_seconds = backoff_seconds
+        self._max_retries = (
+            get_env_int("LLM_MAX_ATTEMPTS", 1)
+            if max_retries is None
+            else max_retries
+        )
+        self._backoff_seconds = (
+            get_env_float("LLM_RETRY_BACKOFF_SECONDS", 0.2)
+            if backoff_seconds is None
+            else backoff_seconds
+        )
+        self._request_timeout_seconds = (
+            get_env_float("LLM_REQUEST_TIMEOUT_SECONDS", 8.5)
+            if request_timeout_seconds is None
+            else request_timeout_seconds
+        )
+        self._reasoning_effort = _optional_control_value(
+            reasoning_effort,
+            "LLM_REASONING_EFFORT",
+            "minimal",
+        )
+        self._verbosity = _optional_control_value(
+            verbosity,
+            "LLM_VERBOSITY",
+            "low",
+        )
         self._stream_include_usage = (
             get_env_bool("LLM_STREAM_INCLUDE_USAGE", True)
             if stream_include_usage is None
@@ -62,6 +88,8 @@ class OpenAICompatibleProvider:
             raise ValueError("max_retries must be positive")
         if self._backoff_seconds < 0:
             raise ValueError("backoff_seconds cannot be negative")
+        if self._request_timeout_seconds <= 0:
+            raise ValueError("request_timeout_seconds must be positive")
 
         if client is not None:
             self._client = client
@@ -79,6 +107,7 @@ class OpenAICompatibleProvider:
             api_key=self._api_key,
             base_url=self._base_url,
             max_retries=0,
+            timeout=self._request_timeout_seconds,
         )
 
     @property
@@ -100,6 +129,7 @@ class OpenAICompatibleProvider:
         if max_tokens <= 0:
             raise ValueError("max_tokens must be positive")
 
+        deadline = time.monotonic() + self._request_timeout_seconds
         last_error: Exception | None = None
         token_limit_parameter = (
             "max_completion_tokens"
@@ -107,81 +137,63 @@ class OpenAICompatibleProvider:
             else "max_tokens"
         )
         include_temperature = not _uses_default_temperature_only(self._model_name)
+        include_reasoning_controls = _supports_reasoning_controls(self._model_name)
+        include_reasoning_effort = include_reasoning_controls and bool(self._reasoning_effort)
+        include_verbosity = include_reasoning_controls and bool(self._verbosity)
+        attempts_made = 0
         for attempt in range(1, self._max_retries + 1):
-            try:
-                response = self._create_completion(
-                    messages=messages,
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                    token_limit_parameter=token_limit_parameter,
-                    include_temperature=include_temperature,
-                )
-                return _response_from_chat_completion(response, fallback_model=self._model_name)
-            except Exception as exc:
-                if _is_unsupported_max_tokens_error(exc):
-                    token_limit_parameter = "max_completion_tokens"
-                    try:
-                        response = self._create_completion(
-                            messages=messages,
-                            temperature=temperature,
-                            max_tokens=max_tokens,
-                            token_limit_parameter=token_limit_parameter,
-                            include_temperature=include_temperature,
-                        )
-                        return _response_from_chat_completion(response, fallback_model=self._model_name)
-                    except Exception as retry_exc:
-                        if _is_unsupported_temperature_error(retry_exc):
-                            include_temperature = False
-                            try:
-                                response = self._create_completion(
-                                    messages=messages,
-                                    temperature=temperature,
-                                    max_tokens=max_tokens,
-                                    token_limit_parameter=token_limit_parameter,
-                                    include_temperature=include_temperature,
-                                )
-                                return _response_from_chat_completion(
-                                    response,
-                                    fallback_model=self._model_name,
-                                )
-                            except Exception as second_retry_exc:
-                                last_error = second_retry_exc
-                                if attempt == self._max_retries:
-                                    break
-                                time.sleep(self._backoff_seconds * (2 ** (attempt - 1)))
-                                continue
+            attempts_made = attempt
+            tried_compatibility_adjustments: set[str] = set()
+            while True:
+                try:
+                    response = self._create_completion(
+                        messages=messages,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        token_limit_parameter=token_limit_parameter,
+                        include_temperature=include_temperature,
+                        include_reasoning_effort=include_reasoning_effort,
+                        include_verbosity=include_verbosity,
+                        deadline=deadline,
+                    )
+                    _ensure_before_deadline(deadline, self._request_timeout_seconds)
+                    return _response_from_chat_completion(
+                        response,
+                        fallback_model=self._model_name,
+                    )
+                except Exception as exc:
+                    adjustment = _compatibility_adjustment(
+                        exc,
+                        token_limit_parameter=token_limit_parameter,
+                        include_temperature=include_temperature,
+                        include_stream_options=False,
+                        include_reasoning_effort=include_reasoning_effort,
+                        include_verbosity=include_verbosity,
+                        tried=tried_compatibility_adjustments,
+                    )
+                    if adjustment == "max_completion_tokens":
+                        token_limit_parameter = "max_completion_tokens"
+                    elif adjustment == "temperature":
+                        include_temperature = False
+                    elif adjustment == "reasoning_effort":
+                        include_reasoning_effort = False
+                    elif adjustment == "verbosity":
+                        include_verbosity = False
+                    else:
+                        last_error = exc
+                        break
+                    tried_compatibility_adjustments.add(adjustment)
 
-                        last_error = retry_exc
-                        if attempt == self._max_retries:
-                            break
-                        time.sleep(self._backoff_seconds * (2 ** (attempt - 1)))
-                        continue
-
-                if _is_unsupported_temperature_error(exc):
-                    include_temperature = False
-                    try:
-                        response = self._create_completion(
-                            messages=messages,
-                            temperature=temperature,
-                            max_tokens=max_tokens,
-                            token_limit_parameter=token_limit_parameter,
-                            include_temperature=include_temperature,
-                        )
-                        return _response_from_chat_completion(response, fallback_model=self._model_name)
-                    except Exception as retry_exc:
-                        last_error = retry_exc
-                        if attempt == self._max_retries:
-                            break
-                        time.sleep(self._backoff_seconds * (2 ** (attempt - 1)))
-                        continue
-
-                last_error = exc
-                if attempt == self._max_retries:
-                    break
-                time.sleep(self._backoff_seconds * (2 ** (attempt - 1)))
+            if attempt >= self._max_retries or not _is_retryable_error(last_error):
+                break
+            _sleep_before_retry(
+                self._backoff_seconds * (2 ** (attempt - 1)),
+                deadline=deadline,
+                timeout_seconds=self._request_timeout_seconds,
+            )
 
         raise OpenAICompatibleProviderError(
-            f"OpenAI-compatible chat completion failed after {self._max_retries} attempts: "
+            f"OpenAI-compatible chat completion failed after {attempts_made} attempt(s): "
             f"{last_error}"
         ) from last_error
 
@@ -208,6 +220,7 @@ class OpenAICompatibleProvider:
         if max_tokens <= 0:
             raise ValueError("max_tokens must be positive")
 
+        deadline = time.monotonic() + self._request_timeout_seconds
         token_limit_parameter = (
             "max_completion_tokens"
             if _prefers_max_completion_tokens(self._model_name)
@@ -215,10 +228,15 @@ class OpenAICompatibleProvider:
         )
         include_temperature = not _uses_default_temperature_only(self._model_name)
         include_stream_options = self._stream_include_usage
+        include_reasoning_controls = _supports_reasoning_controls(self._model_name)
+        include_reasoning_effort = include_reasoning_controls and bool(self._reasoning_effort)
+        include_verbosity = include_reasoning_controls and bool(self._verbosity)
         last_error: Exception | None = None
         emitted_output = False
 
+        attempts_made = 0
         for attempt in range(1, self._max_retries + 1):
+            attempts_made = attempt
             tried_compatibility_adjustments: set[str] = set()
             while True:
                 try:
@@ -230,10 +248,14 @@ class OpenAICompatibleProvider:
                         include_temperature=include_temperature,
                         stream=True,
                         include_stream_options=include_stream_options,
+                        include_reasoning_effort=include_reasoning_effort,
+                        include_verbosity=include_verbosity,
+                        deadline=deadline,
                     )
                     for delta in _stream_deltas_from_chat_completion(
                         stream, fallback_model=self._model_name
                     ):
+                        _ensure_before_deadline(deadline, self._request_timeout_seconds)
                         if delta.text:
                             emitted_output = True
                         yield delta
@@ -244,41 +266,45 @@ class OpenAICompatibleProvider:
                             "OpenAI-compatible stream failed after output began; "
                             "the request was not retried to avoid duplicate text."
                         ) from exc
-                    if (
-                        _is_unsupported_max_tokens_error(exc)
-                        and "max_completion_tokens" not in tried_compatibility_adjustments
-                    ):
+                    adjustment = _compatibility_adjustment(
+                        exc,
+                        token_limit_parameter=token_limit_parameter,
+                        include_temperature=include_temperature,
+                        include_stream_options=include_stream_options,
+                        include_reasoning_effort=include_reasoning_effort,
+                        include_verbosity=include_verbosity,
+                        tried=tried_compatibility_adjustments,
+                    )
+                    if adjustment == "max_completion_tokens":
                         token_limit_parameter = "max_completion_tokens"
-                        tried_compatibility_adjustments.add("max_completion_tokens")
-                        last_error = exc
-                        continue
-                    if (
-                        _is_unsupported_temperature_error(exc)
-                        and "temperature" not in tried_compatibility_adjustments
-                    ):
+                    elif adjustment == "temperature":
                         include_temperature = False
-                        tried_compatibility_adjustments.add("temperature")
-                        last_error = exc
-                        continue
-                    if (
-                        _is_unsupported_stream_options_error(exc)
-                        and include_stream_options
-                        and "stream_options" not in tried_compatibility_adjustments
-                    ):
+                    elif adjustment == "stream_options":
                         include_stream_options = False
-                        tried_compatibility_adjustments.add("stream_options")
+                    elif adjustment == "reasoning_effort":
+                        include_reasoning_effort = False
+                    elif adjustment == "verbosity":
+                        include_verbosity = False
+                    else:
                         last_error = exc
-                        continue
+                        break
 
+                    tried_compatibility_adjustments.add(adjustment)
                     last_error = exc
-                    break
+                    continue
 
-            if attempt < self._max_retries:
-                time.sleep(self._backoff_seconds * (2 ** (attempt - 1)))
+            if attempt < self._max_retries and _is_retryable_error(last_error):
+                _sleep_before_retry(
+                    self._backoff_seconds * (2 ** (attempt - 1)),
+                    deadline=deadline,
+                    timeout_seconds=self._request_timeout_seconds,
+                )
+            else:
+                break
 
         raise OpenAICompatibleProviderError(
             f"OpenAI-compatible streaming chat completion failed after "
-            f"{self._max_retries} attempts: {last_error}"
+            f"{attempts_made} attempt(s): {last_error}"
         ) from last_error
 
     def _create_completion(
@@ -290,6 +316,9 @@ class OpenAICompatibleProvider:
         include_temperature: bool,
         stream: bool = False,
         include_stream_options: bool = False,
+        include_reasoning_effort: bool = False,
+        include_verbosity: bool = False,
+        deadline: float | None = None,
     ) -> Any:
         request = {
             "model": self._model_name,
@@ -298,17 +327,132 @@ class OpenAICompatibleProvider:
         }
         if include_temperature:
             request["temperature"] = temperature
+        if include_reasoning_effort and self._reasoning_effort:
+            request["reasoning_effort"] = self._reasoning_effort
+        if include_verbosity and self._verbosity:
+            request["verbosity"] = self._verbosity
         if stream:
             request["stream"] = True
             if include_stream_options:
                 request["stream_options"] = {"include_usage": True}
-        return self._client.chat.completions.create(**request)
+        client = self._client
+        if deadline is not None:
+            remaining = _remaining_seconds(deadline, self._request_timeout_seconds)
+            with_options = getattr(client, "with_options", None)
+            if callable(with_options):
+                client = with_options(timeout=remaining)
+        return client.chat.completions.create(**request)
 
 
 def _configured_value(value: str | None, env_name: str) -> str:
     if value is not None:
         return value.strip()
     return (os.getenv(env_name) or "").strip()
+
+
+def _optional_control_value(
+    value: str | None,
+    env_name: str,
+    default: str,
+) -> str | None:
+    configured = value if value is not None else os.getenv(env_name, default)
+    normalized = str(configured or "").strip()
+    if normalized.casefold() in {"", "none", "off", "disabled"}:
+        return None
+    return normalized
+
+
+def _compatibility_adjustment(
+    exc: Exception,
+    *,
+    token_limit_parameter: str,
+    include_temperature: bool,
+    include_stream_options: bool,
+    include_reasoning_effort: bool,
+    include_verbosity: bool,
+    tried: set[str],
+) -> str | None:
+    if (
+        token_limit_parameter == "max_tokens"
+        and _is_unsupported_max_tokens_error(exc)
+        and "max_completion_tokens" not in tried
+    ):
+        return "max_completion_tokens"
+    if (
+        include_temperature
+        and _is_unsupported_temperature_error(exc)
+        and "temperature" not in tried
+    ):
+        return "temperature"
+    if (
+        include_stream_options
+        and _is_unsupported_stream_options_error(exc)
+        and "stream_options" not in tried
+    ):
+        return "stream_options"
+    if (
+        include_reasoning_effort
+        and _is_unsupported_named_parameter_error(exc, "reasoning_effort")
+        and "reasoning_effort" not in tried
+    ):
+        return "reasoning_effort"
+    if (
+        include_verbosity
+        and _is_unsupported_named_parameter_error(exc, "verbosity")
+        and "verbosity" not in tried
+    ):
+        return "verbosity"
+    return None
+
+
+def _is_retryable_error(exc: Exception | None) -> bool:
+    if exc is None:
+        return False
+    status_code = getattr(exc, "status_code", None)
+    if isinstance(status_code, int):
+        return status_code in {408, 409, 429} or status_code >= 500
+    error_name = exc.__class__.__name__.casefold()
+    if any(marker in error_name for marker in ("timeout", "connection", "ratelimit")):
+        return True
+    message = str(exc).casefold()
+    return any(
+        marker in message
+        for marker in (
+            "timed out",
+            "timeout",
+            "connection reset",
+            "connection refused",
+            "temporarily unavailable",
+        )
+    )
+
+
+def _remaining_seconds(deadline: float, timeout_seconds: float) -> float:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise OpenAICompatibleProviderError(
+            f"LLM request exceeded the {timeout_seconds:g}-second application deadline."
+        )
+    return remaining
+
+
+def _ensure_before_deadline(deadline: float, timeout_seconds: float) -> None:
+    _remaining_seconds(deadline, timeout_seconds)
+
+
+def _sleep_before_retry(
+    delay_seconds: float,
+    *,
+    deadline: float,
+    timeout_seconds: float,
+) -> None:
+    remaining = _remaining_seconds(deadline, timeout_seconds)
+    if delay_seconds >= remaining:
+        raise OpenAICompatibleProviderError(
+            f"LLM retry budget exceeded the {timeout_seconds:g}-second application deadline."
+        )
+    if delay_seconds > 0:
+        time.sleep(delay_seconds)
 
 
 def _response_from_chat_completion(response: Any, fallback_model: str) -> LLMResponse:
@@ -487,11 +631,31 @@ def _is_unsupported_stream_options_error(exc: Exception) -> bool:
     )
 
 
+def _is_unsupported_named_parameter_error(exc: Exception, parameter: str) -> bool:
+    message = str(exc).casefold()
+    normalized_parameter = parameter.casefold()
+    return normalized_parameter in message and any(
+        marker in message
+        for marker in (
+            "unsupported",
+            "unknown parameter",
+            "not supported",
+            "unrecognized",
+            "extra inputs are not permitted",
+        )
+    )
+
+
 def _prefers_max_completion_tokens(model_name: str) -> bool:
     normalized = model_name.casefold()
     return normalized.startswith(("gpt-5", "o1", "o3", "o4"))
 
 
 def _uses_default_temperature_only(model_name: str) -> bool:
+    normalized = model_name.casefold()
+    return normalized.startswith(("gpt-5", "o1", "o3", "o4"))
+
+
+def _supports_reasoning_controls(model_name: str) -> bool:
     normalized = model_name.casefold()
     return normalized.startswith(("gpt-5", "o1", "o3", "o4"))

@@ -25,14 +25,14 @@ The online path never ingests or rewrites the corpus. The offline path does not 
 
 | Component | Responsibility | State or dependency |
 | --- | --- | --- |
-| Streamlit client (`app/`) | Chat UI, SSE consumption, final source cards, feedback, and request forms | Calls the FastAPI service over HTTP |
+| Streamlit client (`app/`) | Chat UI, conversation sidebar, SSE consumption, and final source/feedback modals | Calls the FastAPI service over HTTP; ticket creation is intentionally absent from the demo UI |
 | FastAPI service (`src/api/`) | Request validation, API lifecycle, conversations, answers, source serving, feedback, requests, statistics, and health | Initializes and uses SQLite; delegates answer generation |
 | Dialogue resolver (`src/generation/dialogue_state.py`) | Fresh raw-message domain checks, expiring workflow-state validation, allowlisted fact extraction, contextual-query construction, and deterministic next-state proposals | Reads server-owned state; treats all current and prior user text as untrusted data |
-| Answer service (`src/generation/`) | Contextual retrieval orchestration, context construction, three-outcome guardrails, prompt construction, LLM invocation, and citation validation | Uses retrieval backends and the configured OpenAI-compatible LLM endpoint |
+| Answer service (`src/generation/`) | Contextual retrieval, narrow input security, chat-message construction, LLM response-mode handling, streaming, and citation validation | Uses retrieval backends and the configured OpenAI-compatible LLM endpoint |
 | Retrieval (`src/retrieval/`) | Vector, lexical, or hybrid candidate retrieval plus deterministic post-ranking | Reads `chunks.jsonl`; vector and hybrid modes also require embeddings and Qdrant |
 | Ingestion (`src/ingestion/`) | Manifest validation, PDF extraction, cleaning, section detection, chunking, metadata enrichment, and reports | Reads `data/raw/`; writes `data/processed/` |
 | Vector indexing (`src/vectorstore/`, `src/embeddings/`) | Embeds chunks and upserts their payloads and vectors | Requires the external embeddings API and a reachable Qdrant collection |
-| Application storage (`src/storage/`) | Conversations, revisioned dialogue state, messages, ask runs, feedback, and request records | Local SQLite selected by `API_DATABASE_PATH`; completed conversation turns and state transitions are atomic |
+| Application storage (`src/storage/`) | Conversations, messages, revisioned summaries/dialogue state, ask runs, feedback, and request records | Local SQLite selected by `API_DATABASE_PATH`; completed conversation turns and state transitions are atomic |
 | Evaluation (`src/evaluation/`) | Development and holdout retrieval/answer evaluation with provenance and quality gates | Retrieval evaluation can run without the LLM; answer evaluation calls a running API |
 
 ## Offline knowledge pipeline
@@ -54,27 +54,28 @@ The preparation stages are:
 6. Persist `data/processed/chunks.jsonl` and preparation reports.
 7. Optionally call the embeddings provider and index the chunk vectors and payloads in Qdrant.
 
-The checked-in indexing report records a prior successful 279-chunk indexing run. A later live validation independently confirmed that the current Qdrant collection is green with 279 stored 1,536-dimensional cosine vectors and valid citation metadata. This confirms the current collection shape and runtime health, not vector or hybrid benchmark quality; the current split-level evaluations remain missing.
+The checked-in indexing report records a prior successful 279-chunk indexing run. A later live validation independently confirmed that the current Qdrant collection is green with 279 stored 1,536-dimensional cosine vectors and valid citation metadata. Current development and holdout vector/hybrid reports separately measure ranking quality; collection health alone is never treated as a quality result.
 
 See [Knowledge Preparation](KNOWLEDGE_PREPARATION.md) for the data contract, chunking semantics, commands, and reproducibility limits.
 
 ## Online request flow
 
-### 1. API, bounded history, and server-owned dialogue state
+### 1. API, compacted role history, and server-owned dialogue state
 
 The client sends a validated request to `POST /ask` or `POST /ask/stream`. An
 unknown conversation ID is rejected with HTTP 400 rather than silently creating
-state. When conversation support is enabled, the API loads recent user/assistant
-messages and an optional revisioned `DialogueState` from SQLite before retrieval.
-The state is not accepted from request JSON.
+state. When conversation support is enabled, the API loads the last revisioned
+summary, every unsummarized user/assistant message, and an optional revisioned
+`DialogueState` from SQLite before retrieval. The control state is not accepted from
+request JSON.
 
 The resolver then performs this deterministic sequence:
 
 1. Inspect the raw current message independently for a supported-domain switch,
    unsupported-domain switch, attempted control-state assignment, or unsafe
    override request.
-2. Validate that any stored state is still expecting a reply, has continuation
-   turns remaining, and has not passed its timestamp expiry.
+2. Validate that any stored state is still expecting a reply and has not passed its
+   timestamp expiry; there is no conversation-depth counter.
 3. Extract only fields allowlisted for the active security-incident,
    software-request, or access-request workflow.
 4. Build a concise contextual retrieval query from a fixed workflow template and
@@ -90,7 +91,10 @@ literal filename, and text such as `active_task=...` cannot modify server state.
 
 Conversation memory and dialogue state are **not evidence**:
 
-- only user and assistant messages enter bounded prompt history;
+- unsummarized messages enter the provider call as real chronological `user` and
+  `assistant` roles, not as a text blob inside the current question;
+- after 15 persisted messages, older complete pairs become a revisioned summary and
+  the newest pair remains verbatim for follow-up resolution;
 - prior numeric citation markers are stripped before reuse;
 - conversation/state data never creates source cards or valid citation IDs;
 - every policy or procedure claim must still be supported by newly retrieved
@@ -113,10 +117,13 @@ The score fields are not interchangeable:
 
 Vector thresholds are applied only when an actual vector signal exists. A normalized lexical or RRF score is not mislabeled or interpreted as cosine similarity.
 
-### 3. Context and three-outcome answerability
+### 3. Context and response-mode evidence
 
-Intent classification, retrieval, post-ranking, and context selection use the safe
-contextual query when a follow-up is valid. The context builder removes empty,
+Before intent classification, Serbian Latin/Cyrillic queries receive bounded English
+IT/security aliases. The original question remains unchanged for conversation and
+generation; the effective bilingual query is used for lexical/vector/hybrid retrieval
+without an extra LLM call. Intent classification, retrieval, post-ranking, and context
+selection then use the safe contextual/effective query. The context builder removes empty,
 duplicate, overlapping, and low-value candidates, prefers relevant authoritative
 internal procedure material where the classified intent supports it, and enforces
 chunk and character budgets. Each selected document chunk receives a request-local
@@ -125,15 +132,11 @@ citation ID.
 Answerability receives both the raw current message and contextual query, the active
 task, fresh domain diagnostics, retrieved candidates, and selected evidence. An
 inherited task therefore cannot hide a domain switch or bypass score, authority, or
-topic checks. The pre-generation decision has three outcomes:
-
-- **Grounded answer:** sufficient approved evidence exists; generation may run.
-- **Clarification required:** the supported workflow probably continues but the
-  expected facts are incomplete; a concise task-specific question is returned
-  deterministically without an LLM or citations.
-- **Unsupported refusal:** the raw message switches domain, attempts an unsafe
-  override, lacks documentary support, or otherwise fails guardrails; no LLM is
-  called and citations are empty.
+topic checks. These signals produce an advisory hint; the model chooses one hidden
+mode: `grounded_answer`, `draft`, `clarification`, `insufficient_context`,
+`out_of_scope`, `conversational`, or `security_refusal`. Draft mode transforms
+user-reported facts without policy claims or citations. Only direct input abuse/noise is blocked
+before generation. Only `grounded_answer` may use retrieved citation IDs.
 
 Answerability diagnostics explain the raw/contextual decision, detected topics,
 evidence overlap, source authority, active task, and outcome. They remain heuristic
@@ -141,31 +144,36 @@ operational diagnostics, not semantic certainty.
 
 ### 4. Generation and citations
 
-For supported requests, the answer service sends static system rules, optional
-non-citable conversation history, a server-controlled workflow section, explicitly
+The answer service sends static system rules, a non-citable rolling summary, native
+user/assistant history roles, a server-controlled workflow section, explicitly
 delimited user-reported facts, and current retrieved document context to the
 configured OpenAI-compatible LLM. Incident details must be labelled as reported by
 the user. The model may draft the next step but cannot submit a report, create a
 software request, grant access, or claim approval.
 
-Post-generation validation checks marker validity and requires citations when configured. Only citations actually used in the final accepted answer are returned. An empty answer, an insufficient-context response, or failed citation validation becomes the standard refusal with no citations.
+Post-generation validation removes invalid/internal markers and reports missing
+grounded citations as diagnostics. It does not replace a useful non-empty model
+answer solely because citation compliance is imperfect. Only valid citations actually
+used in the final answer are returned; otherwise source cards are empty.
 
-For active dialogue streaming, model output is buffered until citation and
-post-generation validation so instruction-like evidence is not exposed as an
-unvalidated delta. `answer_final` and `done` carry the authoritative final answer and
-citations. If streaming fails, the API emits an empty `sources` reset and safe
+Model output is emitted incrementally after the hidden response-mode header has been
+parsed. Lightweight prompt-leak checks protect the visible stream; `answer_final` and
+`done` remain authoritative after citation/post-generation validation. If streaming
+fails, the API emits an empty `sources` reset and safe
 `error`; cancellation emits no final event. Neither case advances or clears dialogue
 state or persists partial conversation messages.
 
 ### 5. Persistence and source access
 
 SQLite stores ask-run status and selected operational metadata, conversations,
-revisioned dialogue state, feedback, and explicit support requests. State uses a
+revisioned dialogue state, rolling summaries, feedback, and explicit support requests. State uses a
 conversation-keyed JSON record with timestamp and compare-and-swap revision. After a
 complete answer/refusal/clarification exists, the repository atomically writes exactly
 one ask run, the original user message, the final assistant message, and the proposed
 state upsert/delete/preserve transition. A revision conflict rolls back the entire
-turn. Failed or cancelled streams never reach this finalization boundary. Debug-heavy
+turn. Background compaction uses a compare-and-swap summary revision, preserves the
+full transcript, and never fails the completed chat turn. Failed or cancelled streams
+never reach this finalization boundary. Debug-heavy
 retrieval content is omitted from persistence unless `API_STORE_DEBUG` is enabled.
 
 Source cards use backend endpoints rather than filesystem URLs:
@@ -183,13 +191,13 @@ The system favors explicit failure or refusal over an ungrounded answer:
 | Condition | Behavior |
 | --- | --- |
 | Invalid request or unknown conversation ID | FastAPI validation error or HTTP 400 |
-| Unsupported domain, no retrieval results, unusable context, or insufficient retrieval evidence | Standard no-information refusal; LLM is not called; citations are empty |
-| Supported continuation with insufficient requested detail | Deterministic task-specific clarification; LLM is not called; citations are empty |
+| Unsupported domain, no retrieval results, unusable context, or insufficient retrieval evidence | Model selects a transparent out-of-scope/insufficient mode; citations are empty |
+| Supported continuation with insufficient requested detail | Model can ask one concise clarification using native role history; citations are empty |
 | Fresh domain switch during an active workflow | No intent inheritance; raw question is evaluated independently; state is cleared only with final atomic persistence |
 | Attempted state assignment or fake authority in user text | Input remains untrusted; control state/permissions do not change; deterministic checks still apply |
 | Missing LLM configuration or provider failure | HTTP 500 on `/ask`; safe `error` event on `/ask/stream`; an error ask run is recorded |
-| Invalid or missing required citations in generated text | Post-generation refusal with empty citations |
-| Qdrant readiness failure | `/health` reports a degraded dependency; vector and hybrid requests fail rather than silently changing retrieval semantics |
+| Invalid or missing citation markers in generated text | Invalid markers are removed, valid markers are retained, citations may be empty, and an advisory warning is recorded without deleting the answer |
+| Qdrant/vector branch failure in hybrid mode | `/health` reports the dependency; hybrid generation can degrade to local lexical retrieval when configured |
 | Lexical chunk file changes during cache construction | The index build retries once and then fails explicitly instead of publishing an unstable index |
 | LLM stream fails after text has been emitted | The provider does not retry the stream and risk duplicating text; the API returns a safe terminal error |
 | Active dialogue stream fails or is cancelled before `answer_final` | Conversation messages and dialogue state remain unchanged; partial citations are cleared on failure |
@@ -205,7 +213,7 @@ The architecture separates three kinds of truth across four trust zones:
 - **Policy truth** comes only from selected, approved corpus documents; only these
   sources receive citation IDs.
 - **Workflow truth** is server-owned code/state: active task, requested fields,
-  expiry, remaining turns, and permitted transitions.
+  expiry, revision, and permitted transitions.
 - **Conversational facts** are untrusted values reported by the user. They may appear
   in a labelled draft but never become policy, approval, or a citation source.
 
@@ -242,9 +250,9 @@ Lexical retrieval provides a local retrieval path, but a supported answer still 
 - Dialogue state supports only allowlisted security-incident, software-request, and access-request continuations for at most two expected turns; it is not unrestricted long-term memory or an autonomous agent.
 - State transitions use optimistic compare-and-swap within one process/database, not distributed workflow coordination.
 - API handlers currently invoke synchronous retrieval, storage, and provider operations from async routes. This is acceptable for the demo workload but can block the event loop under concurrency.
-- There is no automatic fallback from vector or hybrid mode to lexical mode when external dependencies fail. Retrieval mode changes must be explicit and observable.
+- Vector mode fails explicitly when its dependency is unavailable. Hybrid mode can make an observable, configured degradation to its lexical branch so one provider outage does not erase an otherwise usable local result.
 - There is no guarantee that an external OpenAI-compatible provider implements identical streaming, token, retry, or data-retention behavior.
-- Qdrant infrastructure and limited vector/hybrid runtime paths were live-validated, but current vector/hybrid split benchmarks and external-LLM answer evaluation were not completed and must not be inferred from health checks.
+- Qdrant infrastructure and current vector/hybrid split benchmarks were live-validated. Aggregate external-LLM answer evaluation remains incomplete and must not be inferred from targeted answer smokes.
 
 ## Operational observability
 

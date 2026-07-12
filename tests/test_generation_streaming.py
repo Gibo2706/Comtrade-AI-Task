@@ -57,8 +57,13 @@ def test_streaming_answer_service_exposes_only_final_pruned_citations() -> None:
     assert final_event.data["used_citation_ids"] == [1]
 
 
-def test_streaming_answer_service_refusal_does_not_call_llm() -> None:
-    provider = FakeStreamingProvider()
+def test_streaming_answer_service_lets_llm_decline_unsupported_question() -> None:
+    provider = FakeStreamingProvider(
+        chunks=(
+            "RESPONSE_MODE: out_of_scope\n\n",
+            "I can help with enterprise IT and security questions, not company cars.",
+        )
+    )
     events = list(
         stream_answer_result(
             AnswerRunConfig(
@@ -72,26 +77,112 @@ def test_streaming_answer_service_refusal_does_not_call_llm() -> None:
         )
     )
 
-    assert provider.stream_calls == 0
+    assert provider.stream_calls == 1
     assert [event.event for event in events] == [
         "status",
-        "sources",
+        "status",
         "answer_delta",
         "answer_final",
     ]
     assert events[-1].result is not None
     assert events[-1].result["guardrails"]["refused"] is True
-    assert events[-1].result["guardrails"]["reason"] == "unsupported_business_domain"
+    assert events[-1].result["guardrails"]["reason"] == "llm_out_of_scope"
     assert events[-1].data["citations"] == []
     assert events[-1].data["used_citation_ids"] == []
+
+
+def test_streaming_requested_draft_remains_authoritative_without_citations() -> None:
+    provider = FakeStreamingProvider(
+        chunks=(
+            "RESPONSE_MODE: draft\n\n",
+            "Subject: Lost company laptop\n\n",
+            "Asset tag: Not provided.",
+        )
+    )
+    events = list(
+        stream_answer_result(
+            AnswerRunConfig(
+                question="Yes please, can you help me draft it?",
+                top_k=1,
+                candidate_k=1,
+                max_chunks=1,
+                conversation_context=(
+                    {"role": "user", "content": "Someone stole my laptop."},
+                    {
+                        "role": "assistant",
+                        "content": "Would you like me to draft the report message?",
+                    },
+                ),
+                dialogue_context={
+                    "active_task": "draft_security_incident_report",
+                    "follow_up_reason": "best_effort_draft_requested",
+                    "collected_fields": {},
+                    "newly_collected_fields": {},
+                    "missing_fields": ["device_identifier"],
+                },
+            ),
+            llm_provider=provider,
+            search_fn=fake_search,
+        )
+    )
+
+    deltas = [event.data["text"] for event in events if event.event == "answer_delta"]
+    final = next(event for event in events if event.event == "answer_final")
+
+    assert deltas == [
+        "Subject: Lost company laptop\n\n",
+        "Asset tag: Not provided.",
+    ]
+    assert final.data["text"].startswith("Subject: Lost company laptop")
+    assert final.data["citations"] == []
+    assert final.result is not None
+    assert final.result["guardrails"]["refused"] is False
+    assert final.result["guardrails"]["metadata"]["response_mode"] == "draft"
+
+
+def test_streaming_uncited_grounded_answer_is_not_replaced_at_finalization() -> None:
+    provider = FakeStreamingProvider(
+        chunks=(
+            "RESPONSE_MODE: grounded_answer\n\n",
+            "Submit a Figma request ",
+            "with your business need.",
+        )
+    )
+    events = list(
+        stream_answer_result(
+            AnswerRunConfig(
+                question="I need access to Figma software.",
+                top_k=1,
+                candidate_k=1,
+                max_chunks=1,
+            ),
+            llm_provider=provider,
+            search_fn=fake_search,
+        )
+    )
+
+    streamed = "".join(
+        event.data["text"] for event in events if event.event == "answer_delta"
+    )
+    final = next(event for event in events if event.event == "answer_final")
+
+    assert final.data["text"] == streamed
+    assert final.data["text"] == "Submit a Figma request with your business need."
+    assert final.data["citations"] == []
+    assert final.result is not None
+    assert final.result["guardrails"]["refused"] is False
+    assert final.result["guardrails"]["metadata"]["citation_validation_status"] == (
+        "missing_advisory"
+    )
 
 
 class FakeStreamingProvider:
     provider_name = "fake"
     model_name = "fake-model"
 
-    def __init__(self) -> None:
+    def __init__(self, chunks: tuple[str, ...] | None = None) -> None:
         self.stream_calls = 0
+        self.chunks = chunks or ("Follow", " these", " steps. [1]")
 
     def generate(
         self,
@@ -109,13 +200,17 @@ class FakeStreamingProvider:
     ):
         self.stream_calls += 1
         assert messages
-        yield LLMStreamDelta(text="Follow")
-        yield LLMStreamDelta(text=" these")
-        yield LLMStreamDelta(
-            text=" steps. [1]",
-            finish_reason="stop",
-            usage={"prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 13},
-        )
+        for index, text in enumerate(self.chunks):
+            is_last = index == len(self.chunks) - 1
+            yield LLMStreamDelta(
+                text=text,
+                finish_reason="stop" if is_last else None,
+                usage=(
+                    {"prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 13}
+                    if is_last
+                    else None
+                ),
+            )
 
 
 def fake_search(

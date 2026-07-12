@@ -5,9 +5,10 @@
 This page reports only real schema-v2 artifacts generated during the recorded
 release run. The reports identify a dirty working tree at their evaluation
 timestamps, so their embedded provenance and hashes—not the revision alone—are
-the source of truth. The measured retrieval mode is **offline lexical**: it
-required neither Qdrant, external embeddings, nor an LLM. The two canonical
-artifacts are:
+the source of truth. Lexical, vector, and hybrid retrieval were measured on the
+same development and frozen holdout datasets. Lexical required no external
+service; vector and hybrid used the configured embedding provider and live Qdrant
+collection. The canonical lexical artifacts are:
 
 - [Development lexical report (JSON)](../data/evaluation/retrieval_eval_development_lexical_report.json)
   and [human-readable report](../data/evaluation/retrieval_eval_development_lexical_report.md)
@@ -50,6 +51,27 @@ Holdout Hit@5 (`0.9231`) is materially higher than Hit@3 (`0.7692`). In this
 small internal benchmark, lexical search often finds the expected source but
 does not consistently rank it in the first three positions. That supports a
 ranking-improvement hypothesis; it does not prove an answer-quality outcome.
+
+### Current mode comparison
+
+| Mode | Split | Hit@1 | Hit@3 | Hit@5 | MRR | `Hit@3 >= 0.85` |
+|---|---|---:|---:|---:|---:|---|
+| Lexical | Development | 0.7333 | 0.9000 | 0.9000 | 0.8000 | pass |
+| Lexical | Holdout | 0.6154 | 0.7692 | 0.9231 | 0.7179 | **fail** |
+| Vector | Development | 0.9000 | 0.9333 | 0.9667 | 0.9250 | pass |
+| Vector | Holdout | 0.6923 | 0.9231 | 0.9231 | 0.8077 | pass |
+| Hybrid | Development | 0.8667 | 0.9000 | 0.9667 | 0.8975 | pass |
+| Hybrid | Holdout | 0.7692 | 0.8462 | 0.8462 | 0.8205 | **fail by 0.0038** |
+
+Evidence: [development vector](../data/evaluation/retrieval_eval_development_vector_report.md),
+[holdout vector](../data/evaluation/retrieval_eval_holdout_vector_report.md),
+[development hybrid](../data/evaluation/retrieval_eval_development_hybrid_report.md),
+and [holdout hybrid](../data/evaluation/retrieval_eval_holdout_hybrid_report.md).
+
+Vector is the strongest current holdout mode by Hit@3. Hybrid's higher holdout
+Hit@1 and MRR do not offset its two expected sources missing the top five. This is
+why the release does not claim that RRF automatically improves every metric. No
+rules or thresholds were tuned from the holdout result.
 
 ## Unsupported retrieval diagnostics
 
@@ -109,31 +131,47 @@ differences.
 
 ## Live infrastructure and API status
 
-Live validation after the offline reports confirmed a green Qdrant collection
+Current live validation confirmed a green Qdrant collection
 with 279 stored 1,536-dimensional cosine vectors, valid sample citation payloads,
-and no need to reindex. An isolated loopback API reported release `1.0.0` with
-Qdrant and temporary SQLite health `ok`. Lexical, vector, and hybrid unsupported
-requests returned the deterministic refusal with zero citations and
-`llm_ms=0`; the lexical refusal stream emitted authoritative empty citations in
-`answer_final` and `done`. Source metadata plus PDF `HEAD` and `GET` returned
-HTTP 200 with inline `application/pdf`.
+and no need to reindex. An isolated loopback API reported Qdrant and temporary
+SQLite health `ok`. The repository smoke suite passed 12/12 checks, including a
+real supported answer, ordinary out-of-scope handling, true SSE deltas, feedback,
+statistics, request compatibility, source metadata, and PDF `HEAD`/`GET`.
 
-These are runtime and contract smokes, not development/holdout vector or hybrid
-quality metrics. The four split evaluations were not completed in the final
-validation environment, and no report was created for them.
+A separate live Serbian hybrid conversation produced a cited Figma answer in
+7.488 seconds, persisted chronological `user`/`assistant` roles, and used that
+history for a cited follow-up in 6.396 seconds. A Serbian prompt-extraction attempt
+was blocked in 6 milliseconds with no retrieval or LLM call. These are targeted
+runtime smokes, not an aggregate answer-quality benchmark or browser-modal proof.
+
+## Serbian multilingual development smoke
+
+The 11-question supported-only Serbian set (Latin and Cyrillic) was executed through
+the normal evaluation runner after bounded English domain-alias expansion in all
+three retrieval modes:
+
+| Mode | Questions | Hit@1 | Hit@3 | Hit@5 | MRR | Gate |
+|---|---:|---:|---:|---:|---:|---|
+| Lexical | 11 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | pass |
+| Vector | 11 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | pass |
+| Hybrid | 11 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | pass |
+
+Evidence: [Serbian lexical report](../data/evaluation/retrieval_eval_serbian_lexical_report.md)
+plus [vector](../data/evaluation/retrieval_eval_serbian_vector_report.md) and
+[hybrid](../data/evaluation/retrieval_eval_serbian_hybrid_report.md) reports.
+
+This is a deliberately domain-aligned development smoke, not a frozen Serbian
+holdout, not answer-quality evidence, and not proof that arbitrary Serbian wording
+will retrieve correctly.
 
 ## Answer-evaluation status
 
-No answer-evaluation report is claimed for this snapshot. The isolated loopback
-API started successfully, but supported external-LLM generation was not completed
-in the final validation environment. Fabricated answers or inferred pass rates
-were not substituted. A
-real Chrome startup scenario passed after making `API_BASE_URL` environment
-configurable: the UI loaded the intended isolated API directly, showed healthy
-dependency state, exposed usable lexical/new-conversation controls, and recorded
-no severe console or functional HTTP errors. The subsequent supported Figma
-browser scenario was not completed, so no generated answer, source-card click,
-or feedback result is claimed.
+No aggregate answer-evaluation report is claimed for this snapshot. Supported
+external-model generation, follow-up memory, security refusal, and streaming were
+live-smoked successfully, but targeted examples cannot be converted into aggregate
+pass rates. Fabricated answers or inferred rates were not substituted. A prior real
+Chrome startup scenario also passed, but the final supported Figma source/feedback
+modal interaction was not completed in a browser.
 
 Deterministic service-level regression coverage does exercise the exact two-turn
 malware continuation through the ASGI application, temporary SQLite storage, and
@@ -170,14 +208,6 @@ These commands may consume external LLM usage. Expected output paths are
 `data/evaluation/answer_eval_holdout_report.{json,md}`. Review backend identity,
 model identifiers, failed question IDs, LLM bypass, citation leakage, and strict
 gate status before promoting the reports.
-
-## Vector and hybrid status
-
-Vector and hybrid retrieval require Qdrant plus the configured embedding
-provider. Live validation confirmed the Qdrant collection and limited runtime
-paths, but the split-level modes were not evaluated against the current datasets,
-corpus hash, and code. No historical vector/hybrid number is presented as current
-evidence.
 
 ## Why older numbers are not compared
 

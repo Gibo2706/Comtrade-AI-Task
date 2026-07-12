@@ -15,11 +15,18 @@ Current release: **1.0.0**
 - Hybrid retrieval through Reciprocal Rank Fusion (RRF).
 - Explainable, rule-based post-ranking; this is not a learned reranker.
 - Context selection that distinguishes internal operational authority from public supporting guidance.
-- Evidence-aware answerability checks and deterministic refusal before the LLM.
+- Evidence-aware retrieval diagnostics plus an LLM-owned response-mode decision.
 - OpenAI-compatible generation configured through `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL`.
 - Citation-marker validation and final citation pruning.
+- Serbian Latin/Cyrillic query detection with bounded English retrieval aliases so
+  English-source lexical, vector, and hybrid retrieval receive the same domain terms;
+  answers follow the current user's language.
 - FastAPI JSON and Server-Sent Events (SSE) endpoints.
-- Streamlit chat, browser-safe PDF source cards, feedback, explicit request creation, and bounded conversation memory.
+- Streamlit chat with an intro, animated waiting state, persisted conversation sidebar,
+  modal source/feedback actions, and browser-safe PDFs. IT ticket creation is
+  intentionally not part of the current demo UI.
+- Revisioned conversation compaction after 15 persisted messages; prompts use a
+  non-citable summary plus the unsummarized role-based tail.
 - Server-owned, expiring dialogue state for narrow security-incident, software-request, and access-request follow-ups.
 - SQLite persistence with atomic final-turn/state transitions, schema migrations, corrected development/holdout evaluation, offline CI, and release documentation.
 
@@ -116,7 +123,7 @@ Health metadata includes the release version:
 curl -s http://localhost:8000/health | python -m json.tool
 ```
 
-For a local demo without Qdrant, set `RETRIEVAL_MODE=lexical` and submit requests with `"retrieval_mode":"lexical"`. Supported answers still require the configured LLM. Unsupported questions can be refused before the LLM call.
+For a local demo without Qdrant, set `RETRIEVAL_MODE=lexical` and submit requests with `"retrieval_mode":"lexical"`. Chat, grounded answers, clarifications, insufficient-context responses, and out-of-scope responses use the configured LLM; only narrow input-security/anti-noise blocks bypass it.
 
 ## Architecture
 
@@ -137,17 +144,18 @@ The online boundary keeps conversation continuity separate from evidence and res
 supported follow-ups before retrieval:
 
 ```text
-Client → FastAPI → bounded history + expiring server-owned dialogue state
+Client → FastAPI → persisted summary + native user/assistant tail
+  → expiring server-owned dialogue state (no arbitrary turn-depth counter)
   → fresh domain check over the raw current message
   → allowlisted extraction of relevant user-reported facts
   → safe contextual retrieval query
   → lexical, vector, or hybrid retrieval
   → RRF for hybrid mode
   → deterministic post-ranking and context selection
-  → answerability + score guardrails
-      ↳ unsupported: refusal, no LLM, no citations
-      ↳ supported but incomplete: deterministic clarification, no LLM, no citations
-      ↳ supported and grounded: LLM → citation validation/pruning
+  → answerability + score diagnostics as an advisory response-mode hint
+  → LLM selects conversational / grounded / draft / clarification /
+    insufficient-context / out-of-scope / security-refusal mode
+  → mode-aware citation validation and final citation pruning
   → atomic final-only turn/state persistence → final answer and source cards
 ```
 
@@ -186,6 +194,12 @@ Examples:
 
 The lexical index is built on first use, reused for unchanged chunk files, invalidated when file metadata changes, and protected from concurrent partial publication. Diagnostics distinguish a cold build, cache hit, and invalidation rebuild.
 
+For Serbian Latin or Cyrillic queries, the online orchestrator preserves the original
+question and appends a bounded set of English domain aliases before intent detection,
+lexical search, and query embedding. This is not a general machine translation layer;
+it is a tested IT/security vocabulary bridge that improves cross-language retrieval
+without another LLM call.
+
 ## Grounded generation and refusal
 
 Run the CLI generation path with an explicit mode:
@@ -202,11 +216,18 @@ share the same retrieval-first answer path:
 2. classifies the safe retrieval query;
 3. retrieves and post-ranks candidates;
 4. selects bounded evidence;
-5. checks raw/current scope, contextual topic alignment, authority, and retrieval scores;
-6. produces a refusal, deterministic clarification, or grounded generation;
-7. validates citation markers and exposes only final cited document sources.
+5. calculates raw/current scope, topic, authority, and retrieval-score diagnostics;
+6. asks the LLM to choose an explicit hidden response mode and answer naturally;
+7. asks grounded answers to cite current evidence, sanitizes invalid markers, and
+   exposes only valid used sources. Missing markers remain an observable warning and
+   no longer delete the model's answer.
 
-Deterministic refusal returns the standard insufficient-information message, no citation markers, an empty citation list, and null LLM usage. The rules are intentionally explainable and inexpensive, but corpus-coupled heuristics remain a documented limitation.
+The deterministic input boundary is intentionally narrow: blank/repetitive noise,
+oversized abuse, prompt extraction, and explicit state/guardrail override attempts.
+Meaningful short turns such as `Hi`, `Thanks`, `MFA?`, and conversational follow-ups
+reach the model. The system prompt tells the LLM that company-policy claims require
+current retrieved evidence; the runtime guard observes citation compliance rather
+than replacing a non-empty answer.
 
 Debug output distinguishes base retrieval score, optional vector similarity, raw lexical/RRF values, adjusted score, ranking reasons, selected/excluded chunks, answerability signals, cache state, and stage timing.
 
@@ -235,10 +256,11 @@ curl -N -X POST http://localhost:8000/ask/stream \
   }'
 ```
 
-Production streaming emits retrieval/generation status and answer deltas, then an
-authoritative `answer_final` and `done`. Active dialogue generation is buffered until
-citation and post-generation validation, because extracted filenames and alert text
-are untrusted data. Only final validated citations become persistent source cards.
+Production streaming emits retrieval/generation status and real model deltas, then an
+authoritative `answer_final` and `done`. The hidden response-mode header is consumed
+server-side and never rendered. Lightweight prompt-leak checks run while text streams;
+final validation remains authoritative and may replace preliminary text/citations.
+Only final validated citations become persistent source cards.
 A failed or cancelled stream does not persist conversation messages or advance/clear
 dialogue state; failure events clear partial source state.
 
@@ -250,11 +272,13 @@ curl -s -X POST http://localhost:8000/conversations \
   -d '{"title":"Support chat"}'
 ```
 
-Unknown conversation IDs are rejected instead of silently creating state. Recent
-user/assistant turns are bounded, prior citation markers are stripped, and system
-messages are not reused as history. A supported workflow opens only after a completed
-assistant answer explicitly requests known fields. State is application-controlled,
-limited to one or two expected continuation turns, time-expiring, and revisioned.
+Unknown conversation IDs are rejected instead of silently creating state. Before the
+15-message checkpoint, all unsummarized turns are sent as native `user` and
+`assistant` chat messages in chronological order. At a checkpoint, older completed
+turns are compacted into a persisted, revisioned, untrusted summary and the newest
+tail stays verbatim. Old citation markers and system messages are never reused.
+A supported workflow is application-controlled, time-expiring, and revisioned, but
+has no arbitrary one/two-turn depth limit.
 Every new raw message is checked independently for domain switches or control-state
 injection before allowlisted fields are extracted. Successful finalization writes one
 ask run, the original user message, the final assistant message, and the state
@@ -274,14 +298,29 @@ The API also exposes explicit feedback, business-request, stats, and conversatio
 
 Source-ranking metrics use only supported questions in their denominators. Unsupported questions cannot receive automatic Hit@K or reciprocal-rank credit; they are reported separately as diagnostics.
 
-Real lexical results generated from the current tree:
+Real retrieval results generated from the current tree:
 
-| Split | Supported denominator | Unsupported diagnostics | Hit@1 | Hit@3 | Hit@5 | MRR | Gate |
-|---|---:|---:|---:|---:|---:|---:|---|
-| Development | 30 | 10 | 0.7333 | 0.9000 | 0.9000 | 0.8000 | pass |
-| Holdout | 13 | 13 | 0.6154 | 0.7692 | 0.9231 | 0.7179 | fail: Hit@3 &lt; 0.85 |
+| Mode | Split | Supported | Hit@1 | Hit@3 | Hit@5 | MRR | Gate |
+|---|---|---:|---:|---:|---:|---:|---|
+| Lexical | Development | 30 | 0.7333 | 0.9000 | 0.9000 | 0.8000 | pass |
+| Lexical | Holdout | 13 | 0.6154 | 0.7692 | 0.9231 | 0.7179 | **fail** |
+| Vector | Development | 30 | 0.9000 | 0.9333 | 0.9667 | 0.9250 | pass |
+| Vector | Holdout | 13 | 0.6923 | 0.9231 | 0.9231 | 0.8077 | pass |
+| Hybrid | Development | 30 | 0.8667 | 0.9000 | 0.9667 | 0.8975 | pass |
+| Hybrid | Holdout | 13 | 0.7692 | 0.8462 | 0.8462 | 0.8205 | **fail by 0.0038** |
 
-The holdout failure is retained as evidence, not hidden by changing the threshold. Live validation subsequently confirmed a healthy Qdrant collection with 279 stored 1,536-dimensional cosine vectors and exercised lexical, vector, and hybrid retrieval through deterministic unsupported requests. Full development/holdout vector and hybrid evaluations were not completed in the final validation environment, so no split-level metrics are inferred from those smokes. No answer-evaluation artifact is claimed: the isolated API and real Chrome startup were healthy, but supported external-LLM generation and the complete browser interaction matrix were not completed.
+A separate 11-question Serbian development smoke set (Latin and Cyrillic, supported
+questions only) achieved Hit@1/Hit@3/Hit@5/MRR of `1.0000` in lexical, vector,
+and hybrid modes after bilingual query expansion. This deliberately domain-aligned
+set validates the implemented bridge, not general Serbian-language quality or
+holdout generalization. See the [evaluation results](docs/EVALUATION_RESULTS.md).
+
+Failures are retained as evidence, not hidden by changing the threshold. Vector is
+currently the strongest holdout mode by Hit@3; RRF hybrid is implemented and useful
+for mixed exact/semantic matching, but it is not claimed to be automatically better.
+Live validation also confirmed a healthy 279-vector Qdrant collection and a 12/12
+FastAPI smoke including real generation, streaming, feedback, and source serving.
+No aggregate answer-evaluation report or complete browser interaction matrix is claimed.
 
 Reproduce retrieval reports:
 
@@ -353,6 +392,7 @@ Runtime SQLite files and sidecars are ignored by `.gitignore`. Treat them as loc
 | [Conversation memory](docs/CONVERSATION_MEMORY.md) | Bounded history, expiring server-owned workflow state, and the non-citable-memory contract |
 | [Evaluation methodology](docs/EVALUATION.md) | Datasets, formulas, quality gates, and reproducibility |
 | [Evaluation results](docs/EVALUATION_RESULTS.md) | Current real metrics, failures, and external-service status |
+| [Requirements traceability](docs/REQUIREMENTS_TRACEABILITY.md) | Email requirement/bonus/deliverable coverage and remaining live checks |
 | [Demo script](docs/DEMO_SCRIPT.md) | Timed walkthrough and fallback paths |
 | [Defense guide](docs/DEFENSE_GUIDE.md) | Code anchors, design rationale, limitations, and interview questions |
 | [Submission checklist](docs/SUBMISSION_CHECKLIST.md) | Offline/live verification and integrity gates |

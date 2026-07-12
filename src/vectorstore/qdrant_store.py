@@ -63,11 +63,18 @@ def build_payload(chunk: Mapping[str, Any]) -> dict[str, Any]:
 class QdrantVectorStore:
     distance_metric = "Cosine"
 
-    def __init__(self, qdrant_url: str, collection_name: str) -> None:
+    def __init__(
+        self,
+        qdrant_url: str,
+        collection_name: str,
+        timeout_seconds: float = 1.5,
+    ) -> None:
         if not qdrant_url:
             raise ValueError("qdrant_url is required")
         if not collection_name:
             raise ValueError("collection_name is required")
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
 
         try:
             from qdrant_client import QdrantClient
@@ -79,7 +86,7 @@ class QdrantVectorStore:
 
         self.qdrant_url = qdrant_url
         self.collection_name = collection_name
-        self.client = QdrantClient(url=qdrant_url)
+        self.client = QdrantClient(url=qdrant_url, timeout=timeout_seconds)
 
     def ensure_collection(self, vector_size: int, recreate: bool) -> None:
         if vector_size <= 0:

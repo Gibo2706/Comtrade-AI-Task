@@ -5,4 +5,3 @@ __pycache__/
 *.py[cod]
 data/cache/
 data/app/*.sqlite*
-SOT.md

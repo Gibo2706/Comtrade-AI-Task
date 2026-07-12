@@ -5,7 +5,13 @@ import time
 from pathlib import Path
 from typing import Any
 
-from src.config import PROJECT_ROOT, get_env_bool, get_env_int, get_env_str
+from src.config import (
+    PROJECT_ROOT,
+    get_env_bool,
+    get_env_float,
+    get_env_int,
+    get_env_str,
+)
 from src.embeddings.query_cache import QueryEmbeddingCache, QueryEmbeddingCacheInfo
 
 
@@ -21,8 +27,9 @@ class OpenAIEmbeddingProvider:
         model_name: str | None = None,
         dimension: int | None = None,
         batch_size: int | None = None,
-        max_retries: int = 3,
-        backoff_seconds: float = 1.0,
+        max_retries: int | None = None,
+        backoff_seconds: float | None = None,
+        request_timeout_seconds: float | None = None,
         client: Any | None = None,
         query_cache: QueryEmbeddingCache | None = None,
         query_cache_enabled: bool | None = None,
@@ -31,8 +38,21 @@ class OpenAIEmbeddingProvider:
         self._model_name = model_name or get_env_str("EMBEDDING_MODEL", "text-embedding-3-small")
         self._dimension = dimension if dimension is not None else get_env_int("EMBEDDING_DIMENSIONS", 1536)
         self._batch_size = batch_size if batch_size is not None else get_env_int("EMBEDDING_BATCH_SIZE", 64)
-        self._max_retries = max_retries
-        self._backoff_seconds = backoff_seconds
+        self._max_retries = (
+            get_env_int("EMBEDDING_MAX_ATTEMPTS", 1)
+            if max_retries is None
+            else max_retries
+        )
+        self._backoff_seconds = (
+            get_env_float("EMBEDDING_RETRY_BACKOFF_SECONDS", 0.2)
+            if backoff_seconds is None
+            else backoff_seconds
+        )
+        self._request_timeout_seconds = (
+            get_env_float("EMBEDDING_REQUEST_TIMEOUT_SECONDS", 2.0)
+            if request_timeout_seconds is None
+            else request_timeout_seconds
+        )
         self._usage_totals = {"prompt_tokens": 0, "total_tokens": 0}
         self._last_query_cache_info = QueryEmbeddingCacheInfo(
             enabled=False,
@@ -54,6 +74,10 @@ class OpenAIEmbeddingProvider:
             raise ValueError("Embedding batch size must be positive")
         if self._max_retries <= 0:
             raise ValueError("OpenAI max_retries must be positive")
+        if self._backoff_seconds < 0:
+            raise ValueError("OpenAI backoff_seconds cannot be negative")
+        if self._request_timeout_seconds <= 0:
+            raise ValueError("Embedding request timeout must be positive")
 
         if client is not None:
             self._client = client
@@ -74,7 +98,11 @@ class OpenAIEmbeddingProvider:
                 "`python -m pip install -r requirements.txt`."
             ) from exc
 
-        self._client = OpenAI(api_key=api_key)
+        self._client = OpenAI(
+            api_key=api_key,
+            max_retries=0,
+            timeout=self._request_timeout_seconds,
+        )
 
     @property
     def dimension(self) -> int:
@@ -152,7 +180,7 @@ class OpenAIEmbeddingProvider:
                 return self._extract_embeddings(response, expected_count=len(texts))
             except Exception as exc:
                 last_error = exc
-                if attempt == self._max_retries:
+                if attempt == self._max_retries or not _is_retryable_error(exc):
                     break
                 time.sleep(self._backoff_seconds * (2 ** (attempt - 1)))
 
@@ -204,6 +232,14 @@ def _usage_value(usage: Any, key: str) -> Any:
     if isinstance(usage, dict):
         return usage.get(key)
     return getattr(usage, key, None)
+
+
+def _is_retryable_error(exc: Exception) -> bool:
+    status_code = getattr(exc, "status_code", None)
+    if isinstance(status_code, int):
+        return status_code in {408, 409, 429} or status_code >= 500
+    name = exc.__class__.__name__.casefold()
+    return "timeout" in name or "connection" in name
 
 
 def _default_query_cache_path() -> Path:

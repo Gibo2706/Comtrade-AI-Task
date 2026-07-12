@@ -99,6 +99,41 @@ def test_hybrid_can_prefer_keyword_critical_lexical_chunk_vector_missed() -> Non
     assert run.diagnostics.metadata["retrieval_mode"] == "hybrid"
 
 
+def test_hybrid_degrades_to_lexical_when_vector_search_times_out(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("HYBRID_DEGRADE_TO_LEXICAL", "true")
+
+    def vector_fn(*args, **kwargs) -> SemanticSearchRun:
+        raise TimeoutError("embedding deadline exceeded")
+
+    def lexical_fn(query: str, top_k: int, filters: SearchFilters) -> SemanticSearchRun:
+        return SemanticSearchRun(
+            results=[
+                _result(
+                    "lexical-fallback",
+                    rank=1,
+                    score=1.0,
+                    source="lexical",
+                    lexical_score=5.0,
+                )
+            ]
+        )
+
+    run = run_hybrid_search_with_diagnostics(
+        "P1 incident",
+        top_k=1,
+        filters=SearchFilters(),
+        use_post_ranking=False,
+        vector_search_fn=vector_fn,
+        lexical_search_fn=lexical_fn,
+    )
+
+    assert run.results[0].payload["chunk_id"] == "lexical-fallback"
+    assert run.diagnostics.metadata["vector_degraded_to_lexical"] is True
+    assert run.diagnostics.metadata["vector_error_type"] == "TimeoutError"
+
+
 def _result(
     chunk_id: str,
     *,

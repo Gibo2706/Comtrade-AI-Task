@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
   <title id="title">Comtrade Enterprise Knowledge Assistant architecture</title>
-  <desc id="desc">Offline knowledge preparation and online grounded answer flow, including safe pre-retrieval dialogue resolution, lexical, vector, hybrid retrieval, guardrails, citations, memory boundaries, and atomic persistence.</desc>
+  <desc id="desc">Offline knowledge preparation and online chat-first RAG flow, including role-based conversation memory, summary checkpoints, lexical, vector, hybrid retrieval, response modes, streaming, citations, and atomic persistence.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
       <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
@@ -30,7 +30,7 @@
 
   <rect width="1440" height="900" fill="#f8fafc"/>
   <text x="60" y="52" class="title">Enterprise Knowledge Assistant</text>
-  <text x="60" y="78" class="subtitle">Canonical chunks, safe dialogue resolution, explicit retrieval modes, deterministic outcomes, and final-only source cards</text>
+  <text x="60" y="78" class="subtitle">Canonical chunks, role-based memory, summary checkpoints, explicit retrieval modes, LLM response modes, streaming, and final citations</text>
 
   <rect x="40" y="105" width="1360" height="250" class="lane"/>
   <text x="65" y="137" class="lane-title">Offline knowledge preparation</text>
@@ -87,14 +87,14 @@
 
   <rect x="255" y="470" width="145" height="92" class="online"/>
   <text x="327" y="496" class="box-title">Dialogue resolver</text>
-  <text x="327" y="518" class="box-copy">FastAPI + bounded state</text>
-  <text x="327" y="536" class="box-copy">raw check + safe query</text>
+  <text x="327" y="518" class="box-copy">FastAPI + revisioned state</text>
+  <text x="327" y="536" class="box-copy">raw check + bilingual query</text>
   <text x="327" y="554" class="box-copy">version 1.0.0</text>
 
   <rect x="245" y="610" width="195" height="92" class="storage"/>
-  <text x="342" y="638" class="box-title">Memory + dialogue state</text>
-  <text x="342" y="660" class="box-copy">bounded history; never citable</text>
-  <text x="342" y="678" class="box-copy">server-owned · expiring · CAS</text>
+  <text x="342" y="638" class="box-title">Roles + summary + state</text>
+  <text x="342" y="660" class="box-copy">15-message checkpoint · non-citable</text>
+  <text x="342" y="678" class="box-copy">revisioned · expiring · CAS</text>
 
   <rect x="460" y="455" width="180" height="122" class="online"/>
   <text x="550" y="486" class="box-title">Retrieval router</text>
@@ -109,25 +109,25 @@
   <text x="780" y="550" class="box-copy">bounded context</text>
 
   <rect x="920" y="455" width="180" height="122" class="decision"/>
-  <text x="1010" y="486" class="box-title">Answerability</text>
+  <text x="1010" y="486" class="box-title">Response-mode evidence</text>
   <text x="1010" y="510" class="box-copy">raw + contextual checks</text>
   <text x="1010" y="530" class="box-copy">evidence + score + scope</text>
-  <text x="1010" y="550" class="box-copy">pre-generation guardrail</text>
+  <text x="1010" y="550" class="box-copy">advisory hint to chat LLM</text>
 
   <rect x="1160" y="430" width="190" height="82" class="decision"/>
-  <text x="1255" y="457" class="box-title">Refuse or clarify</text>
-  <text x="1255" y="479" class="box-copy">deterministic · no LLM</text>
+  <text x="1255" y="457" class="box-title">Input security block</text>
+  <text x="1255" y="479" class="box-copy">prompt extraction · abuse</text>
   <text x="1255" y="497" class="box-copy">empty citations</text>
 
   <rect x="920" y="650" width="180" height="92" class="external"/>
-  <text x="1010" y="682" class="box-title">Grounded LLM</text>
+  <text x="1010" y="682" class="box-title">Chat LLM + modes</text>
   <text x="1010" y="704" class="box-copy">OpenAI-compatible</text>
-  <text x="1010" y="722" class="box-copy">retrieved context only</text>
+  <text x="1010" y="722" class="box-copy">native roles + current context</text>
 
   <rect x="1160" y="650" width="190" height="92" class="online"/>
   <text x="1255" y="679" class="box-title">Validate + publish</text>
-  <text x="1255" y="701" class="box-copy">citation markers + pruning</text>
-  <text x="1255" y="719" class="box-copy">final answer/source cards</text>
+  <text x="1255" y="701" class="box-copy">mode + leak + citation checks</text>
+  <text x="1255" y="719" class="box-copy">stream + authoritative final</text>
 
   <rect x="690" y="650" width="180" height="92" class="storage"/>
   <text x="780" y="682" class="box-title">Atomic finalization</text>
@@ -140,9 +140,9 @@
   <path d="M870 516 H920" class="arrow"/>
   <path d="M342 610 V580 C342 570 327 570 327 562" class="dashed"/>
   <path d="M1010 577 V650" class="arrow"/>
-  <text x="1022" y="620" class="note">answerable</text>
+  <text x="1022" y="620" class="note">allowed + advisory mode</text>
   <path d="M1100 490 C1130 490 1130 471 1160 471" class="refuse-arrow"/>
-  <text x="1128" y="462" class="note">unsupported</text>
+  <text x="1128" y="462" class="note">unsafe input</text>
   <path d="M1100 696 H1160" class="arrow"/>
   <path d="M1255 512 V610 C1255 625 870 625 870 650" class="arrow"/>
   <path d="M1160 720 H870" class="dashed"/>

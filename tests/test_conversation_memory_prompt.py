@@ -10,7 +10,7 @@ class FakeMessage:
     content: str
 
 
-def test_conversation_context_is_included_with_policy_truth_label() -> None:
+def test_conversation_context_is_sent_as_native_chat_roles() -> None:
     messages = build_messages(
         "What if it had customer data?",
         "[1]\nTitle: Internal Security Escalation Matrix\nText:\nReport to Security.",
@@ -20,10 +20,20 @@ def test_conversation_context_is_included_with_policy_truth_label() -> None:
         ),
     )
 
-    user_prompt = messages[-1]["content"]
-    assert "Conversation context for resolving follow-ups, not a source of policy truth" in user_prompt
-    assert "I lost my laptop." in user_prompt
-    assert "Retrieved context:" in user_prompt
+    assert [message["role"] for message in messages] == [
+        "system",
+        "system",
+        "user",
+        "assistant",
+        "user",
+    ]
+    assert messages[2] == {"role": "user", "content": "I lost my laptop."}
+    assert messages[3] == {
+        "role": "assistant",
+        "content": "Report it to the Service Desk.",
+    }
+    assert "What if it had customer data?" in messages[-1]["content"]
+    assert "I lost my laptop." not in messages[-1]["content"]
 
 
 def test_follow_up_query_uses_last_user_question_for_short_ambiguous_question() -> None:
@@ -72,3 +82,63 @@ def test_conversation_context_strips_old_citations_and_system_messages() -> None
 
     assert [message["role"] for message in context] == ["user", "assistant"]
     assert context[-1]["content"] == "Report it to Security."
+
+
+def test_conversation_context_places_untrusted_summary_before_recent_messages() -> None:
+    history = [
+        FakeMessage("user", "Latest question"),
+        FakeMessage("assistant", "Latest answer. [1]"),
+    ]
+
+    context = build_conversation_context(
+        history,
+        summary_text="Earlier conversation summary. [9]",
+    )
+
+    assert [message["role"] for message in context] == [
+        "summary",
+        "user",
+        "assistant",
+    ]
+    assert context[0]["content"] == "Earlier conversation summary."
+    assert context[-1]["content"] == "Latest answer."
+
+
+def test_summary_is_untrusted_data_in_current_user_prompt_not_a_system_message() -> None:
+    messages = build_messages(
+        "Continue.",
+        "No context.",
+        conversation_context=(
+            {"role": "summary", "content": "Earlier summary."},
+            {"role": "user", "content": "Latest question"},
+            {"role": "assistant", "content": "Latest answer"},
+        ),
+    )
+
+    assert [message["role"] for message in messages] == [
+        "system",
+        "system",
+        "user",
+        "assistant",
+        "user",
+    ]
+    assert "Earlier summary." not in "\n".join(
+        message["content"] for message in messages if message["role"] == "system"
+    )
+    assert "<CONVERSATION_SUMMARY_UNTRUSTED_DATA" in messages[-1]["content"]
+    assert "Earlier summary." in messages[-1]["content"]
+
+
+def test_default_conversation_context_keeps_all_unsummarized_messages() -> None:
+    history = [
+        FakeMessage("user", f"Question {index}")
+        if index % 2 == 0
+        else FakeMessage("assistant", f"Answer {index}")
+        for index in range(14)
+    ]
+
+    context = build_conversation_context(history)
+
+    assert len(context) == 14
+    assert context[0]["content"] == "Question 0"
+    assert context[-1]["content"] == "Answer 13"

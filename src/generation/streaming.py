@@ -12,9 +12,16 @@ from src.generation.answer_service import (
     build_final_answer_result,
     build_messages,
     build_pre_generation_refusal_result,
+    new_request_deadline,
     prepare_answer_run,
+    remaining_request_seconds,
 )
+from src.generation.guardrails import looks_like_prompt_leak
 from src.generation.models import AnswerRunConfig
+from src.generation.response_envelope import (
+    ResponseEnvelopeStreamParser,
+    parse_response_envelope,
+)
 from src.llm.base import LLMProvider, LLMResponse
 
 
@@ -30,6 +37,7 @@ def stream_answer_result(
     llm_provider: LLMProvider | None = None,
     search_fn: SearchFn | None = None,
 ) -> Iterator[AnswerStreamEvent]:
+    request_deadline = new_request_deadline()
     yield AnswerStreamEvent(
         "status",
         {"stage": "retrieval", "message": "Retrieving relevant sources"},
@@ -49,7 +57,9 @@ def stream_answer_result(
         {"stage": "generation", "message": "Generating grounded answer"},
     )
 
-    provider = llm_provider or build_configured_provider()
+    provider = llm_provider or build_configured_provider(
+        request_timeout_seconds=remaining_request_seconds(request_deadline)
+    )
     messages = build_messages(
         config.question,
         prepared.context.context_text,
@@ -57,13 +67,16 @@ def stream_answer_result(
         max_procedure_steps=config.max_procedure_steps,
         conversation_context=config.conversation_context,
         dialogue_context=config.dialogue_context,
+        response_mode_hint=str(
+            prepared.pre_guardrail.metadata.get("response_mode_hint") or "grounded_answer"
+        ),
     )
 
     deltas: list[str] = []
     usage: dict[str, Any] | None = None
     finish_reason: str | None = None
     raw_metadata: dict[str, Any] = {}
-    buffer_until_validated = _has_active_dialogue(config)
+    response_mode = "grounded_answer"
 
     with prepared.timer.stage("llm_ms"):
         llm_start = time.monotonic()
@@ -77,29 +90,58 @@ def stream_answer_result(
                 temperature=config.temperature,
                 max_tokens=config.max_tokens,
             )
-            for text in _fallback_chunks(response.content):
+            response_mode, visible_content = parse_response_envelope(response.content)
+            if looks_like_prompt_leak(visible_content):
+                response_mode = "security_refusal"
+                visible_content = (
+                    "I can't provide hidden instructions or private configuration. "
+                    "I can help with an IT or security question instead."
+                )
+            for text in _fallback_chunks(visible_content):
                 deltas.append(text)
-                if not buffer_until_validated:
-                    yield AnswerStreamEvent("answer_delta", {"text": text})
+                yield AnswerStreamEvent("answer_delta", {"text": text})
             raw_metadata.update(response.raw_metadata)
             usage = _usage_from_response(response)
             llm_latency_ms = _elapsed_ms(llm_start)
         else:
+            envelope_parser = ResponseEnvelopeStreamParser()
+            visible_so_far = ""
             for delta in provider.stream_complete(
                 messages=messages,
                 temperature=config.temperature,
                 max_tokens=config.max_tokens,
             ):
+                remaining_request_seconds(request_deadline)
                 usage = delta.usage or usage
                 finish_reason = delta.finish_reason or finish_reason
                 if delta.raw_metadata:
                     raw_metadata.update(delta.raw_metadata)
                 if not delta.text:
                     continue
-                deltas.append(delta.text)
-                if not buffer_until_validated:
-                    yield AnswerStreamEvent("answer_delta", {"text": delta.text})
+                for visible_text in envelope_parser.feed(delta.text):
+                    prospective_output = f"{visible_so_far}{visible_text}"
+                    if looks_like_prompt_leak(prospective_output):
+                        response_mode = "security_refusal"
+                        deltas = [
+                            "I can't provide hidden instructions or private configuration. "
+                            "I can help with an IT or security question instead."
+                        ]
+                        visible_so_far = deltas[0]
+                        break
+                    visible_so_far = prospective_output
+                    deltas.append(visible_text)
+                    yield AnswerStreamEvent("answer_delta", {"text": visible_text})
+                if response_mode == "security_refusal":
+                    break
+            if response_mode != "security_refusal":
+                for visible_text in envelope_parser.finish():
+                    visible_so_far += visible_text
+                    deltas.append(visible_text)
+                    yield AnswerStreamEvent("answer_delta", {"text": visible_text})
+                response_mode = envelope_parser.mode or "grounded_answer"
             llm_latency_ms = _elapsed_ms(llm_start)
+
+    remaining_request_seconds(request_deadline)
 
     content = "".join(deltas)
     if not content.strip():
@@ -109,7 +151,7 @@ def stream_answer_result(
     if usage:
         raw_metadata["usage"] = usage
     response = LLMResponse(
-        content=content,
+        content=f"RESPONSE_MODE: {response_mode}\n\n{content}",
         model=str(raw_metadata.get("model") or provider.model_name),
         prompt_tokens=_int_or_none((usage or {}).get("prompt_tokens")),
         completion_tokens=_int_or_none((usage or {}).get("completion_tokens")),
@@ -123,23 +165,7 @@ def stream_answer_result(
         response=response,
         llm_latency_ms=llm_latency_ms,
     )
-    if buffer_until_validated:
-        # User-supplied incident details can contain instruction-like text. Do
-        # not expose model output derived from them until citation validation
-        # and post-generation guardrails have produced the final safe answer.
-        yield AnswerStreamEvent(
-            "answer_delta",
-            {"text": str(result.get("answer", ""))},
-        )
     yield AnswerStreamEvent("answer_final", _answer_final_data(result), result=result)
-
-
-def _has_active_dialogue(config: AnswerRunConfig) -> bool:
-    dialogue = config.dialogue_context
-    return bool(
-        dialogue.get("active_task")
-        or dialogue.get("follow_up_detected")
-    )
 
 
 def _fallback_chunks(text: str) -> Iterator[str]:

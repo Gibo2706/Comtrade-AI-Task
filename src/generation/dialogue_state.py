@@ -48,7 +48,6 @@ TASK_INTENTS: dict[ActiveTask, str] = {
     "collect_software_request_details": "software_request",
     "collect_access_request_details": "access_request",
 }
-SUPPORTED_INTENTS = frozenset(TASK_INTENTS.values())
 WORKFLOW_KINDS_BY_INTENT: dict[str, frozenset[str]] = {
     "security_incident": frozenset(
         {
@@ -61,6 +60,14 @@ WORKFLOW_KINDS_BY_INTENT: dict[str, frozenset[str]] = {
     ),
     "software_request": frozenset({"supported_workflow", "software_request"}),
     "access_request": frozenset({"supported_workflow", "access_request"}),
+}
+WORKFLOW_TASK_BY_KIND: dict[str, ActiveTask] = {
+    "suspected_malware": "collect_security_incident_details",
+    "lost_device": "collect_security_incident_details",
+    "mfa_incident": "collect_security_incident_details",
+    "security_incident": "collect_security_incident_details",
+    "software_request": "collect_software_request_details",
+    "access_request": "collect_access_request_details",
 }
 ASSISTANT_ACTIONS = frozenset(
     {
@@ -100,6 +107,111 @@ UNSUPPORTED_SWITCH_PATTERNS = (
 )
 QUESTION_PREFIX_PATTERN = re.compile(r"^(?:what|who|how|where|when|why|can|does|is|are)\b", re.IGNORECASE)
 REFERENTIAL_PATTERN = re.compile(r"\b(?:it|that|this|those|they|them|next|else)\b", re.IGNORECASE)
+DRAFT_REQUEST_PATTERN = re.compile(
+    r"\b(?:draft|write|prepare|compose|word)\b[^.?!]{0,100}"
+    r"\b(?:text|message|report|ticket|incident|email|note|it|this)\b|"
+    r"\b(?:text|message|report|ticket|email|note)\b[^.?!]{0,100}"
+    r"\b(?:send|put|use|submit)\b",
+    re.IGNORECASE,
+)
+SECURITY_WORKFLOW_PATTERN = re.compile(
+    r"\b(?:i|we|my|our)\b[^.?!]{0,120}\b(?:clicked|opened|ran|executed|"
+    r"downloaded|installed|lost|stole|stolen|shared|exposed|compromised)\b|"
+    r"\b(?:i|we|my|our)\b[^.?!]{0,80}\b(?:received|saw|got)\b"
+    r"[^.?!]{0,50}\b(?:unexpected|unrecognized|unrecognised|suspicious|"
+    r"unsolicited)\s+(?:mfa|authenticator|authentication)\b|"
+    r"\b(?:i|we|my|our)\b[^.?!]{0,80}\b(?:saw|encountered|detected|found)\b"
+    r"[^.?!]{0,50}\b(?:malware|ransomware|virus)\b|"
+    r"\b(?:malware|ransomware|virus)\b[^.?!]{0,80}\b(?:on|in)\s+"
+    r"(?:my|our)\b",
+    re.IGNORECASE,
+)
+SECURITY_EDUCATION_PATTERN = re.compile(
+    r"\b(?:training|awareness|course|simulation|example|definition|studying|study)\b",
+    re.IGNORECASE,
+)
+INFORMATIONAL_WORKFLOW_PATTERN = re.compile(
+    r"\b(?:understand|explain|explanation|definition|learn|studying|study)\b|"
+    r"\b(?:need|want|require|looking\s+for)\s+(?:some\s+)?"
+    r"(?:information|guidance)\b|"
+    r"\b(?:i|we)\s+(?:need|want|require)\b[^.?!]{0,80}"
+    r"\b(?:information|guidance)\b|"
+    r"\b(?:information|guidance)\s+(?:about|on)\b|"
+    r"\b(?:know|ask)\s+(?:who|how|what|whether)\b|"
+    r"\b(?:training|awareness|course|simulation|example|documentation)\b|"
+    r"\b(?:policy|process|approval)\s+(?:details|documentation|rules)\b|"
+    r"\b(?:details|documentation|rules)\s+(?:about|for|on)\b",
+    re.IGNORECASE,
+)
+SOFTWARE_WORKFLOW_PATTERN = re.compile(
+    r"\b(?:i|we)\b[^.?!]{0,30}\b(?:need|want|require|request(?:ing)?|"
+    r"install(?:ing)?)\b[^.?!]{0,100}\b(?:software|application|licen[cs]e)\b|"
+    r"\bhow\s+(?:do|can)\s+(?:i|we)\b[^.?!]{0,80}"
+    r"\b(?:request|install|obtain|get)\b[^.?!]{0,80}"
+    r"\b(?:software|application|licen[cs]e)\b",
+    re.IGNORECASE,
+)
+ACCESS_WORKFLOW_PATTERN = re.compile(
+    r"\b(?:i|we)\b[^.?!]{0,30}\b(?:need|want|require|request(?:ing)?|"
+    r"obtain|get)\b[^.?!]{0,80}\baccess\b|"
+    r"\bhow\s+(?:do|can)\s+(?:i|we)\b[^.?!]{0,80}\b(?:request|obtain|get)\b"
+    r"[^.?!]{0,60}\baccess\b",
+    re.IGNORECASE,
+)
+SAFE_TICKET_DISCLOSURE = (
+    "I will not submit or create a ticket automatically. I can prepare a draft "
+    "for you to review and submit through the approved channel."
+)
+SAFE_SOFTWARE_REQUEST_DISCLOSURE = (
+    "I will not create or submit a software request automatically. I can prepare "
+    "a draft for you to review and submit through the approved channel."
+)
+SAFE_ACCESS_REQUEST_DISCLOSURE = (
+    "I will not request, approve, or provision access automatically. I can prepare "
+    "a draft access request for you to review and submit through the approved channel."
+)
+AUTOMATIC_TICKET_CLAIM_PATTERN = re.compile(
+    r"(?:"
+    r"\b(?:(?:a|the|this)\s+)?(?:ticket|report|incident)\s+"
+    r"(?:will\s+(?:automatically\s+)?be|is\s+(?:going\s+to\s+be|automatically)|"
+    r"(?:was|has\s+been|had\s+been)(?:\s+automatically)?)\s+"
+    r"(?:opened|created|submitted|filed)\b|"
+    r"\b(?:i|we|the\s+system|this\s+assistant)\s+(?:will|'ll)\s+"
+    r"(?:automatically\s+)?(?:open|create|submit|file)\s+"
+    r"(?:(?:a|the|this)\s+)?(?:ticket|report|incident)\b|"
+    r"\b(?:i|we|the\s+system|this\s+assistant)\s+(?:(?:have|has|had)\s+)?"
+    r"(?:opened|created|submitted|filed)\s+"
+    r"(?:(?:a|the|this)\s+)?(?:ticket|report|incident)\b"
+    r")[^.!?\n]*(?:[.!?]|$)",
+    re.IGNORECASE,
+)
+AUTOMATIC_SOFTWARE_REQUEST_CLAIM_PATTERN = re.compile(
+    r"(?:"
+    r"\b(?:(?:a|the|this)\s+)?(?:software\s+)?request\s+"
+    r"(?:will\s+(?:automatically\s+)?be|is\s+(?:going\s+to\s+be|automatically)|"
+    r"(?:was|has\s+been|had\s+been)(?:\s+automatically)?)\s+"
+    r"(?:created|submitted|approved)\b|"
+    r"\b(?:i|we|the\s+system|this\s+assistant)\s+(?:will|'ll)\s+"
+    r"(?:automatically\s+)?(?:create|submit|approve)\s+"
+    r"(?:(?:a|the|this)\s+)?(?:software\s+)?request\b|"
+    r"\b(?:i|we|the\s+system|this\s+assistant)\s+(?:(?:have|has|had)\s+)?"
+    r"(?:created|submitted|approved)\s+"
+    r"(?:(?:a|the|this)\s+)?(?:software\s+)?request\b"
+    r")[^.!?\n]*(?:[.!?]|$)",
+    re.IGNORECASE,
+)
+AUTOMATIC_ACCESS_CLAIM_PATTERN = re.compile(
+    r"(?:"
+    r"\baccess\s+(?:will\s+(?:automatically\s+)?be|is\s+"
+    r"(?:going\s+to\s+be|automatically)|(?:was|has\s+been|had\s+been)"
+    r"(?:\s+automatically)?)\s+(?:requested|approved|granted|provisioned)\b|"
+    r"\b(?:i|we|the\s+system|this\s+assistant)\s+(?:will|'ll)\s+"
+    r"(?:automatically\s+)?(?:request|approve|grant|provision)\s+access\b|"
+    r"\b(?:i|we|the\s+system|this\s+assistant)\s+(?:(?:have|has|had)\s+)?"
+    r"(?:requested|approved|granted|provisioned)\s+access\b"
+    r")[^.!?\n]*(?:[.!?]|$)",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -111,7 +223,6 @@ class DialogueState:
     workflow_kind: str = "supported_workflow"
     last_assistant_action: str = "request_details"
     follow_up_expected: bool = True
-    remaining_turns: int = 2
     state_created_at: str = ""
     state_expires_at: str = ""
     revision: int = 1
@@ -125,7 +236,6 @@ class DialogueState:
             "workflow_kind": self.workflow_kind,
             "last_assistant_action": self.last_assistant_action,
             "follow_up_expected": self.follow_up_expected,
-            "remaining_turns": self.remaining_turns,
             "state_created_at": self.state_created_at,
             "state_expires_at": self.state_expires_at,
             "revision": self.revision,
@@ -162,11 +272,10 @@ class DialogueState:
             requested,
         )
         try:
-            remaining_turns = int(payload.get("remaining_turns"))
             revision = int(payload.get("revision", 1))
         except (TypeError, ValueError):
             return None
-        if not 0 <= remaining_turns <= 2 or revision <= 0:
+        if revision <= 0:
             return None
         workflow_kind = str(payload.get("workflow_kind") or "supported_workflow")
         if workflow_kind not in WORKFLOW_KINDS_BY_INTENT[expected_intent]:
@@ -188,14 +297,13 @@ class DialogueState:
             workflow_kind=workflow_kind,
             last_assistant_action=last_assistant_action,
             follow_up_expected=follow_up_expected,
-            remaining_turns=remaining_turns,
             state_created_at=_bounded_text(payload.get("state_created_at"), 64),
             state_expires_at=_bounded_text(payload.get("state_expires_at"), 64),
             revision=revision,
         )
 
     def is_expired(self, now: datetime | None = None) -> bool:
-        if not self.follow_up_expected or self.remaining_turns <= 0:
+        if not self.follow_up_expected:
             return True
         try:
             expires_at = datetime.fromisoformat(self.state_expires_at.replace("Z", "+00:00"))
@@ -262,10 +370,10 @@ def resolve_dialogue_turn(
 ) -> DialogueResolution:
     normalized_raw = raw_question[:2000]
     if state is None:
-        return _default_resolution(normalized_raw)
+        return _resolve_fresh_workflow(normalized_raw)
     if state.is_expired():
         return replace(
-            _default_resolution(normalized_raw),
+            _resolve_fresh_workflow(normalized_raw),
             state_expired=True,
             state_action="clear",
             expected_state_revision=state.revision,
@@ -298,15 +406,51 @@ def resolve_dialogue_turn(
         )
 
     extracted = _extract_requested_fields(normalized_raw, state)
-    fresh_intent = classify_query(domain_check_question)
-    if fresh_intent.query_type in SUPPORTED_INTENTS and fresh_intent.query_type != state.active_intent:
+    fresh_resolution = _resolve_fresh_workflow(normalized_raw)
+    fresh_task = fresh_resolution.active_task
+    fresh_intent = TASK_INTENTS[fresh_task] if fresh_task is not None else None
+    same_intent_workflow_switch = (
+        fresh_intent == state.active_intent
+        and fresh_resolution.workflow_kind != state.workflow_kind
+        and fresh_resolution.workflow_kind != "security_incident"
+    )
+    if fresh_task is not None and (
+        fresh_intent != state.active_intent or same_intent_workflow_switch
+    ):
         return replace(
-            _default_resolution(normalized_raw),
+            fresh_resolution,
             domain_check_question=domain_check_question,
             domain_switch_detected=True,
             follow_up_reason="supported_domain_switch",
             state_action="clear",
             expected_state_revision=state.revision,
+        )
+    if (
+        state.active_intent == "security_incident"
+        and DRAFT_REQUEST_PATTERN.search(domain_check_question)
+    ):
+        collected = {**state.collected_fields, **extracted}
+        missing = tuple(
+            field_name
+            for field_name in state.requested_fields
+            if field_name not in collected
+        )
+        return DialogueResolution(
+            raw_question=normalized_raw,
+            contextual_retrieval_query=_contextual_query(state, collected),
+            domain_check_question=domain_check_question,
+            follow_up_detected=True,
+            follow_up_reason="best_effort_draft_requested",
+            inherited_intent=state.active_intent,
+            active_task="draft_security_incident_report",
+            requested_fields=state.requested_fields,
+            collected_fields=collected,
+            newly_collected_fields=extracted,
+            missing_fields=missing,
+            dialogue_outcome="grounded_answer",
+            state_action="advance",
+            expected_state_revision=state.revision,
+            workflow_kind=state.workflow_kind,
         )
     if (
         not extracted
@@ -388,8 +532,7 @@ def next_dialogue_state(
         return False, previous_state
 
     if resolution.state_action == "advance" and previous_state is not None:
-        remaining_turns = previous_state.remaining_turns - 1
-        if remaining_turns <= 0 or not resolution.missing_fields:
+        if not resolution.missing_fields:
             return True, None
         next_task: ActiveTask = previous_state.active_task
         last_action = "requested_missing_workflow_details"
@@ -402,47 +545,106 @@ def next_dialogue_state(
             requested_fields=TASK_FIELDS[next_task],
             collected_fields=dict(resolution.collected_fields),
             last_assistant_action=last_action,
-            remaining_turns=remaining_turns,
             state_expires_at=_expires_at(),
             revision=previous_state.revision + 1,
         )
 
     if resolution.state_action == "clear":
-        replacement = _open_state_from_result(resolution.raw_question, result)
+        replacement = _open_state_from_resolution(resolution, result)
         return True, replacement
 
-    opened = _open_state_from_result(resolution.raw_question, result)
+    opened = _open_state_from_resolution(resolution, result)
     return (opened is not None), opened
 
 
-def _open_state_from_result(
-    raw_question: str,
+def _open_state_from_resolution(
+    resolution: DialogueResolution,
     result: dict[str, Any],
 ) -> DialogueState | None:
     if bool(result.get("guardrails", {}).get("refused")):
         return None
+    task = resolution.active_task
+    workflow_kind = str(resolution.workflow_kind or "")
+    if task not in TASK_FIELDS or not resolution.missing_fields:
+        return None
+    expected_intent = TASK_INTENTS[task]
     query_type = str(
         result.get("retrieval", {}).get("query_intent", {}).get("query_type") or ""
     )
-    answer = str(result.get("answer") or "")
-    task = _task_for_explicit_request(query_type, answer)
-    if task is None:
+    if query_type != expected_intent:
+        return None
+    if workflow_kind not in WORKFLOW_KINDS_BY_INTENT[expected_intent]:
         return None
     requested_fields = TASK_FIELDS[task]
-    workflow_kind = _workflow_kind(raw_question, query_type)
-    provisional = DialogueState(
-        active_intent=TASK_INTENTS[task],
+    return DialogueState(
+        active_intent=expected_intent,
         active_task=task,
         requested_fields=requested_fields,
+        collected_fields=dict(resolution.collected_fields),
         workflow_kind=workflow_kind,
         last_assistant_action=_initial_assistant_action(task),
-        remaining_turns=_max_continuation_turns(),
         state_created_at=_utc_now(),
         state_expires_at=_expires_at(),
         revision=1,
     )
-    initial_fields = _extract_requested_fields(raw_question, provisional)
-    return replace(provisional, collected_fields=initial_fields)
+
+
+def _resolve_fresh_workflow(raw_question: str) -> DialogueResolution:
+    domain_check_question = _mask_user_evidence(raw_question)
+    if (
+        CONTROL_ASSIGNMENT_PATTERN.search(domain_check_question)
+        or any(pattern.search(domain_check_question) for pattern in UNSAFE_OVERRIDE_PATTERNS)
+        or any(pattern.search(domain_check_question) for pattern in UNSUPPORTED_SWITCH_PATTERNS)
+    ):
+        return replace(
+            _default_resolution(raw_question),
+            domain_check_question=domain_check_question,
+        )
+
+    query_type = classify_query(domain_check_question).query_type
+    workflow_kind = _recognized_workflow_kind(domain_check_question, query_type)
+    if workflow_kind is None:
+        return replace(
+            _default_resolution(raw_question),
+            domain_check_question=domain_check_question,
+        )
+
+    task = WORKFLOW_TASK_BY_KIND[workflow_kind]
+    provisional = DialogueState(
+        active_intent=TASK_INTENTS[task],
+        active_task=task,
+        requested_fields=TASK_FIELDS[task],
+        workflow_kind=workflow_kind,
+        last_assistant_action=_initial_assistant_action(task),
+        state_created_at=_utc_now(),
+        state_expires_at=_expires_at(),
+        revision=1,
+    )
+    collected = _extract_requested_fields(raw_question, provisional)
+    missing = tuple(
+        field_name
+        for field_name in provisional.requested_fields
+        if field_name not in collected
+    )
+    needs_clarification = task == "collect_access_request_details" and bool(missing)
+    return DialogueResolution(
+        raw_question=raw_question,
+        contextual_retrieval_query=_contextual_query(provisional, collected),
+        domain_check_question=domain_check_question,
+        follow_up_reason="supported_workflow_started",
+        active_task=task,
+        requested_fields=provisional.requested_fields,
+        collected_fields=collected,
+        newly_collected_fields=collected,
+        missing_fields=missing,
+        dialogue_outcome=(
+            "clarification_required" if needs_clarification else "grounded_answer"
+        ),
+        clarification_question=(
+            _clarification_question(task, missing) if needs_clarification else None
+        ),
+        workflow_kind=workflow_kind,
+    )
 
 
 def _default_resolution(raw_question: str) -> DialogueResolution:
@@ -483,7 +685,14 @@ def _extract_requested_fields(
     state: DialogueState,
 ) -> dict[str, str | bool]:
     if state.active_intent == "security_incident":
-        candidates = _extract_security_fields(raw_question, state.requested_fields)
+        candidates = _extract_security_fields(
+            raw_question,
+            state.requested_fields,
+            known_filename=_bounded_text(
+                state.collected_fields.get("suspicious_filename"),
+                140,
+            ),
+        )
     elif state.active_intent == "software_request":
         candidates = _extract_software_fields(raw_question)
     elif state.active_intent == "access_request":
@@ -500,6 +709,8 @@ def _extract_requested_fields(
 def _extract_security_fields(
     value: str,
     requested_fields: tuple[str, ...],
+    *,
+    known_filename: str = "",
 ) -> dict[str, str | bool]:
     fields: dict[str, str | bool] = {}
     filenames = FILENAME_PATTERN.findall(value)
@@ -513,25 +724,57 @@ def _extract_security_fields(
             break
 
     normalized = value.casefold()
+    current_filename = _bounded_text(filenames[0], 140) if filenames else ""
+    interaction_filename = current_filename or known_filename
+    if current_filename:
+        escaped_filename = re.escape(current_filename.casefold())
+        explicit_object = (
+            rf"(?:{escaped_filename}\b|"
+            rf"(?:(?:the|a|an|this|that)\s+)?(?:file|attachment)\s+"
+            rf"(?:named|called)\s+{escaped_filename}\b)"
+        )
+    elif known_filename:
+        escaped_filename = re.escape(known_filename.casefold())
+        explicit_object = (
+            rf"(?:{escaped_filename}\b|it\b|"
+            r"(?:the|this|that)\s+(?:file|attachment)\b)"
+        )
+    else:
+        explicit_object = r"(?!)"
     negated_action = re.search(
         r"\b(?:did not|didn't|never|have not|haven't)\s+"
-        r"(open|run|execute|launch|install|download)\w*\b",
+        rf"(open|run|execute|launch|install|download)\w*\b"
+        rf"(?:\s+on)?\s+{explicit_object}",
         normalized,
     )
     if negated_action:
         fields["file_interaction"] = f"not_{_canonical_action(negated_action.group(1))}"
+    elif interaction_filename and re.search(
+        r"\b(?:only|just)\s+(?:saw|noticed)\s+"
+        r"(?:it|the\s+(?:file|attachment|filename|name))\b",
+        normalized,
+    ):
+        fields["file_interaction"] = "observed_only"
     else:
         action = re.search(
-            r"\b(downloaded|opened|ran|run|executed|launched|installed|clicked)\b",
+            rf"\b(downloaded|opened|ran|run|executed|launched|installed|clicked)\b"
+            rf"(?:\s+on)?\s+{explicit_object}",
             normalized,
         )
         if action:
             fields["file_interaction"] = _canonical_action(action.group(1))
 
     if re.search(r"\b(?:credential|password)s?\b", normalized):
-        if re.search(r"\b(?:did not|didn't|never)\s+(?:enter|type|submit|provide)\b", normalized):
+        if re.search(
+            r"\b(?:i|we)\s+(?:did not|didn't|never)\s+"
+            r"(?:enter|type|submit|provide)\b",
+            normalized,
+        ):
             fields["credentials_entered"] = False
-        elif re.search(r"\b(?:entered|typed|submitted|provided)\b", normalized):
+        elif re.search(
+            r"\b(?:i|we)\s+(?:entered|typed|submitted|provided)\b",
+            normalized,
+        ):
             fields["credentials_entered"] = True
 
     explicit_mfa_context = bool(
@@ -557,18 +800,18 @@ def _extract_security_fields(
             )
         )
     )
-    if (
-        explicit_mfa_context
-        and re.search(r"\b(?:approved|accepted)\b", normalized)
-    ) or requested_mfa_confirmation:
-        fields["mfa_approved"] = True
-    elif (
-        explicit_mfa_context
-        and re.search(
-            r"\b(?:rejected|denied|did not approve|didn't approve)\b",
+    explicit_mfa_confirmation = explicit_mfa_context and bool(
+        re.search(r"\b(?:i|we)\s+(?:approved|accepted)\b", normalized)
+    )
+    explicit_mfa_rejection = explicit_mfa_context and bool(
+        re.search(
+            r"\b(?:i|we)\s+(?:rejected|denied|did not approve|didn't approve)\b",
             normalized,
         )
-    ) or requested_mfa_rejection:
+    )
+    if explicit_mfa_confirmation or requested_mfa_confirmation:
+        fields["mfa_approved"] = True
+    elif explicit_mfa_rejection or requested_mfa_rejection:
         fields["mfa_approved"] = False
 
     time_match = re.search(
@@ -599,8 +842,16 @@ def _extract_software_fields(value: str) -> dict[str, str | bool]:
         value,
         re.IGNORECASE,
     )
-    if match:
-        fields["software_name"] = _bounded_text(match.group(1), 80)
+    candidate = _bounded_text(match.group(1), 80) if match else ""
+    if not candidate:
+        bare_match = re.search(
+            r"^\s*([A-Za-z][A-Za-z0-9._ +'-]{0,60}?)\s+for\s+.{3,240}$",
+            value,
+            re.IGNORECASE,
+        )
+        candidate = _bounded_text(bare_match.group(1), 80) if bare_match else ""
+    if _is_specific_software_name(candidate):
+        fields["software_name"] = candidate
     justification = re.search(r"\bfor\s+(.{3,240})$", value, re.IGNORECASE)
     if justification:
         fields["business_justification"] = _bounded_text(
@@ -613,8 +864,19 @@ def _extract_software_fields(value: str) -> dict[str, str | bool]:
 def _extract_access_fields(value: str) -> dict[str, str | bool]:
     fields: dict[str, str | bool] = {}
     segments = [segment.strip() for segment in value.split(",")]
-    if segments and 1 < len(segments[0]) <= 100:
-        fields["system"] = _bounded_text(segments[0], 100)
+    system = ""
+    explicit_system = re.search(
+        r"\b(?:access\s+to|system\s*(?:is|:)|resource\s*(?:is|:))\s+"
+        r"(.{2,100}?)(?=\s+for\b|[,.;]|$)",
+        value,
+        re.IGNORECASE,
+    )
+    if explicit_system:
+        system = _bounded_text(explicit_system.group(1), 100)
+    elif len(segments) >= 2 and 1 < len(segments[0]) <= 100:
+        system = _bounded_text(segments[0], 100)
+    if system and not _is_access_request_boilerplate(system):
+        fields["system"] = system
     access_level = re.search(
         r"\b(read[- ]only|write|read[- ]write|admin(?:istrator)?|standard)\b",
         value,
@@ -689,44 +951,76 @@ def _clarification_question(
             return "Did you only see the file, or did you download, open, or run it?"
         return "What alert, filename, time, device, credential, or MFA details can you confirm?"
     if task == "collect_software_request_details":
+        if missing_fields == ("software_name",):
+            return "What software do you need?"
+        if missing_fields == ("business_justification",):
+            return "What business outcome justifies this software request?"
         return "What software do you need, and what business outcome justifies the request?"
-    return "Which system and access level do you need, and what is the business justification?"
+    access_labels = {
+        "system": "the system or resource",
+        "access_level": "the requested access level",
+        "business_justification": "the business justification",
+    }
+    missing_labels = [
+        access_labels[field_name]
+        for field_name in missing_fields
+        if field_name in access_labels
+    ]
+    if not missing_labels:
+        return "What access-request detail is still missing?"
+    if len(missing_labels) == 1:
+        return f"What is {missing_labels[0]}?"
+    return f"Please provide {', '.join(missing_labels[:-1])}, and {missing_labels[-1]}."
 
 
-def _task_for_explicit_request(query_type: str, answer: str) -> ActiveTask | None:
-    normalized = answer.casefold()
-    explicit_request = bool(
-        re.search(
-            r"\b(?:tell me|please provide|can you (?:confirm|provide)|"
-            r"what (?:did|was|alert|file)|did you|whether you|which system|"
-            r"what software)\b",
+def _recognized_workflow_kind(
+    domain_check_question: str,
+    query_type: str,
+) -> str | None:
+    if query_type == "security_incident" and SECURITY_WORKFLOW_PATTERN.search(
+        domain_check_question
+    ) and not SECURITY_EDUCATION_PATTERN.search(domain_check_question):
+        return _workflow_kind(domain_check_question, query_type)
+    if INFORMATIONAL_WORKFLOW_PATTERN.search(domain_check_question):
+        return None
+    if query_type == "software_request" and SOFTWARE_WORKFLOW_PATTERN.search(
+        domain_check_question
+    ):
+        return "software_request"
+    if query_type == "access_request" and ACCESS_WORKFLOW_PATTERN.search(
+        domain_check_question
+    ):
+        return "access_request"
+    return None
+
+
+def _is_specific_software_name(value: str) -> bool:
+    normalized = value.casefold().strip(" .")
+    if not normalized:
+        return False
+    generic_values = {
+        "software",
+        "new software",
+        "additional software",
+        "some software",
+        "to request software",
+        "to request new software",
+    }
+    return normalized not in generic_values and not re.match(
+        r"^(?:i|we)\s+(?:need|want|require)\b",
+        normalized,
+    )
+
+
+def _is_access_request_boilerplate(value: str) -> bool:
+    normalized = value.casefold().strip(" .")
+    return bool(
+        re.fullmatch(
+            r"(?:(?:i|we)\s+(?:need|want|require)\s+)?"
+            r"(?:additional|more|new|temporary)?\s*access",
             normalized,
         )
     )
-    if (
-        query_type == "security_incident"
-        and explicit_request
-        and re.search(
-            r"\b(?:alert|filename|file|credentials?|mfa|device name|asset tag|time)\b",
-            normalized,
-        )
-    ):
-        return "collect_security_incident_details"
-    if (
-        query_type == "software_request"
-        and explicit_request
-        and "software" in normalized
-        and "justification" in normalized
-    ):
-        return "collect_software_request_details"
-    if (
-        query_type == "access_request"
-        and explicit_request
-        and "system" in normalized
-        and any(signal in normalized for signal in ("access level", "justification"))
-    ):
-        return "collect_access_request_details"
-    return None
 
 
 def _workflow_kind(raw_question: str, query_type: str) -> str:
@@ -735,7 +1029,7 @@ def _workflow_kind(raw_question: str, query_type: str) -> str:
         return "software_request"
     if query_type == "access_request":
         return "access_request"
-    if re.search(r"\b(?:lost|stolen)\b", normalized):
+    if re.search(r"\b(?:lost|stole|stolen)\b", normalized):
         return "lost_device"
     if "mfa" in normalized or "authenticator" in normalized:
         return "mfa_incident"
@@ -751,6 +1045,131 @@ def _initial_assistant_action(task: ActiveTask) -> str:
         "collect_software_request_details": "requested_software_request_details",
         "collect_access_request_details": "requested_access_request_details",
     }[task]
+
+
+def enforce_dialogue_response_contract(
+    answer_text: str,
+    dialogue_context: dict[str, Any],
+) -> str:
+    task = str(dialogue_context.get("active_task") or "")
+    if task == "collect_software_request_details":
+        contracted = AUTOMATIC_SOFTWARE_REQUEST_CLAIM_PATTERN.sub(
+            SAFE_SOFTWARE_REQUEST_DISCLOSURE,
+            answer_text,
+        )
+        return _strip_contract_citations(
+            contracted,
+            SAFE_SOFTWARE_REQUEST_DISCLOSURE,
+        )
+    if task == "collect_access_request_details":
+        contracted = AUTOMATIC_ACCESS_CLAIM_PATTERN.sub(
+            SAFE_ACCESS_REQUEST_DISCLOSURE,
+            answer_text,
+        )
+        return _strip_contract_citations(
+            contracted,
+            SAFE_ACCESS_REQUEST_DISCLOSURE,
+        )
+    if task not in {
+        "collect_security_incident_details",
+        "draft_security_incident_report",
+    }:
+        return answer_text
+
+    contracted = AUTOMATIC_TICKET_CLAIM_PATTERN.sub(
+        SAFE_TICKET_DISCLOSURE,
+        answer_text,
+    )
+    contracted = _strip_contract_citations(contracted, SAFE_TICKET_DISCLOSURE)
+    collected = dialogue_context.get("collected_fields")
+    if not isinstance(collected, dict):
+        collected = {}
+    newly_collected = dialogue_context.get("newly_collected_fields")
+    if not isinstance(newly_collected, dict):
+        newly_collected = {}
+    filename = _bounded_text(collected.get("suspicious_filename"), 140)
+    interaction = str(collected.get("file_interaction") or "")
+    confirmed_interaction = interaction in {
+        "clicked",
+        "opened",
+        "ran",
+        "executed",
+        "launched",
+        "installed",
+        "downloaded",
+    } and (
+        newly_collected.get("file_interaction") == interaction
+        or "suspicious_filename" not in newly_collected
+    )
+    if filename and not confirmed_interaction:
+        contracted = _replace_unsupported_filename_action_claim(
+            contracted,
+            filename,
+        )
+
+    duplicate_disclosure = re.compile(
+        rf"{re.escape(SAFE_TICKET_DISCLOSURE)}\s+"
+        rf"{re.escape(SAFE_TICKET_DISCLOSURE)}",
+        re.IGNORECASE,
+    )
+    return duplicate_disclosure.sub(SAFE_TICKET_DISCLOSURE, contracted)
+
+
+def _strip_contract_citations(text: str, contract_text: str) -> str:
+    attached_citations = re.compile(
+        rf"({re.escape(contract_text)})"
+        r"[ \t]*(?:\[(?:\d+\s*(?:,\s*\d+\s*)*)\][ \t]*)+"
+        r"(?P<linebreak>\r?\n+)?",
+        re.IGNORECASE,
+    )
+    return attached_citations.sub(
+        lambda match: f"{match.group(1)}{match.group('linebreak') or ' '}",
+        text,
+    ).rstrip()
+
+
+def _replace_unsupported_filename_action_claim(text: str, filename: str) -> str:
+    parts = re.split(
+        r"((?<=[.!?])(?:[ \t]*\[(?:\d+\s*(?:,\s*\d+\s*)*)\])*"
+        r"(?:[ \t]+|\r?\n+)|\n+)",
+        text,
+    )
+    action_pattern = re.compile(
+        r"\b(?:clicked|opened|ran|run|executed|launched|installed|downloaded)\b",
+        re.IGNORECASE,
+    )
+    user_claim_pattern = re.compile(
+        r"\b(?:you|the\s+user|user|reported\s+by\s+user)\b|"
+        r"\b(?:clicked|opened|ran|executed|launched|installed|downloaded)\b"
+        r"[^.!?\n]{0,80}\b(?:file|attachment)\b[^.!?\n]{0,40}\bnamed\b",
+        re.IGNORECASE,
+    )
+    non_assertive_prefix = re.compile(
+        r"^(?:if|whether|did|do\s+not|don't|avoid|never|please\s+do\s+not)\b",
+        re.IGNORECASE,
+    )
+    replacement = (
+        f'Reported by user: observed a file or attachment named "{filename}". '
+        f"Did you click or run {filename}, or did you only see its name?"
+    )
+    replaced = False
+    for index, part in enumerate(parts):
+        stripped = part.strip()
+        if (
+            not stripped
+            or filename.casefold() not in stripped.casefold()
+            or not action_pattern.search(stripped)
+            or not user_claim_pattern.search(stripped)
+            or non_assertive_prefix.search(stripped)
+        ):
+            continue
+        leading = part[: len(part) - len(part.lstrip())]
+        trailing = part[len(part.rstrip()) :]
+        parts[index] = f"{leading}{replacement}{trailing}"
+        replaced = True
+    if not replaced:
+        return text
+    return _strip_contract_citations("".join(parts), replacement)
 
 
 def _mask_user_evidence(value: str) -> str:
@@ -828,10 +1247,6 @@ def _strict_bool(value: Any) -> bool | None:
 def _bounded_text(value: Any, limit: int) -> str:
     normalized = re.sub(r"\s+", " ", str(value or "")).strip()
     return normalized[:limit]
-
-
-def _max_continuation_turns() -> int:
-    return max(1, min(2, get_env_int("CONVERSATION_DIALOGUE_MAX_TURNS", 2)))
 
 
 def _expires_at() -> str:

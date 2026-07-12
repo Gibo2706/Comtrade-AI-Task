@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote, urlencode
 
 import requests
 
 
-DEFAULT_TIMEOUT = 10.0
+DEFAULT_TIMEOUT = (1.5, 3.0)
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,26 @@ def create_conversation(base_url: str, title: str | None = None) -> ApiResult:
     return _post(base_url, "/conversations", {"title": title})
 
 
+def list_conversations(
+    base_url: str,
+    *,
+    limit: int = 100,
+    offset: int = 0,
+) -> ApiResult:
+    query = urlencode({"limit": limit, "offset": offset})
+    return _get(base_url, f"/conversations?{query}")
+
+
+def get_conversation_messages(base_url: str, conversation_id: str) -> ApiResult:
+    encoded_id = quote(conversation_id, safe="")
+    return _get(base_url, f"/conversations/{encoded_id}/messages")
+
+
+def delete_conversation(base_url: str, conversation_id: str) -> ApiResult:
+    encoded_id = quote(conversation_id, safe="")
+    return _delete(base_url, f"/conversations/{encoded_id}")
+
+
 def submit_feedback(
     base_url: str,
     ask_run_id: str,
@@ -46,20 +67,16 @@ def submit_feedback(
     )
 
 
-def create_business_request(base_url: str, payload: dict[str, Any]) -> ApiResult:
-    return _post(base_url, "/requests", payload)
-
-
-def get_business_request(base_url: str, request_id: str) -> ApiResult:
-    return _get(base_url, f"/requests/{request_id}")
-
-
 def _get(base_url: str, path: str) -> ApiResult:
     return _request("GET", base_url, path)
 
 
 def _post(base_url: str, path: str, payload: dict[str, Any]) -> ApiResult:
     return _request("POST", base_url, path, payload)
+
+
+def _delete(base_url: str, path: str) -> ApiResult:
+    return _request("DELETE", base_url, path)
 
 
 def _request(

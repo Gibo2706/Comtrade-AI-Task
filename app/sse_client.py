@@ -7,7 +7,8 @@ from typing import Any
 import requests
 
 
-DEFAULT_TIMEOUT = (5, 180)
+DEFAULT_TIMEOUT = (3.0, 12.0)
+SSE_CHUNK_SIZE = 1
 
 
 def stream_ask(
@@ -25,7 +26,12 @@ def stream_ask(
             headers={"Accept": "text/event-stream"},
         ) as response:
             response.raise_for_status()
-            yield from parse_sse_lines(response.iter_lines(decode_unicode=True))
+            yield from parse_sse_lines(
+                response.iter_lines(
+                    chunk_size=SSE_CHUNK_SIZE,
+                    decode_unicode=True,
+                )
+            )
     except requests.RequestException as exc:
         yield {"event": "error", "data": {"message": _safe_connection_error(exc)}}
 

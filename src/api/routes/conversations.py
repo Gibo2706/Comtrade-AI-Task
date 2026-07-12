@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from src.api.dependencies import get_repository
 from src.api.schemas import (
     ConversationCreateRequest,
+    ConversationListResponse,
     ConversationMessagesResponse,
     ConversationResponse,
     DeleteConversationResponse,
@@ -14,6 +15,18 @@ from src.storage.repositories import AppRepository
 
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
+
+
+@router.get("", response_model=ConversationListResponse)
+async def list_conversations(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    repository: AppRepository = Depends(get_repository),
+) -> ConversationListResponse:
+    conversations = repository.list_conversations(limit=limit, offset=offset)
+    return ConversationListResponse(
+        conversations=[conversation.__dict__ for conversation in conversations]
+    )
 
 
 @router.post("", response_model=ConversationResponse)

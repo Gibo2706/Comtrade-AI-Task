@@ -3,7 +3,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from src.generation.answerability import assess_answerability
+from src.generation.input_guard import evaluate_input, is_conversational_turn
 from src.generation.models import BuiltContext, CitationValidationResult, GuardrailResult
+from src.generation.response_envelope import ResponseMode
 from src.retrieval.models import QueryIntent, SearchResult
 
 
@@ -26,6 +28,8 @@ def check_pre_generation_guardrails(
 ) -> GuardrailResult:
     results = list(retrieved_results)
     dialogue = dialogue_context or {}
+    original_question = raw_question or question or context.question
+    input_decision = evaluate_input(original_question)
     answerability_question = contextual_question or question
     answerability = (
         assess_answerability(
@@ -43,59 +47,56 @@ def check_pre_generation_guardrails(
     metadata = answerability.to_metadata() if answerability else {}
     metadata.update(_score_diagnostics(results))
     metadata.update(_dialogue_diagnostics(dialogue))
+    metadata.update(
+        {
+            "input_guard_category": input_decision.category,
+            "conversation_turn_type": (
+                "social" if is_conversational_turn(original_question) else "knowledge"
+            ),
+        }
+    )
 
-    if answerability and answerability.reason == "unsupported_business_domain":
+    if not input_decision.allowed:
         return GuardrailResult(
             refused=True,
-            reason=answerability.reason,
+            reason=input_decision.reason,
             metadata=metadata,
+            deterministic_answer=input_decision.safe_response,
         )
 
-    if not results:
-        return GuardrailResult(
-            refused=True,
-            reason="retrieval_returned_no_chunks",
-            metadata=metadata,
-        )
-
-    if not context.chunks:
-        return GuardrailResult(
-            refused=True,
-            reason="no_context_chunks_survived_selection",
-            metadata=metadata,
-        )
-
-    selected_results = _selected_context_results(results, context)
-    if not any(
+    selected_results = _selected_context_results(results, context) if context.chunks else []
+    evidence_passes_threshold = bool(selected_results) and any(
         _passes_score_thresholds(result, min_vector_score, min_adjusted_score)
         for result in selected_results
-    ):
-        return GuardrailResult(
-            refused=True,
-            reason="all_retrieval_scores_below_threshold",
-            metadata=metadata,
-        )
-
+    )
+    warnings: list[str] = []
+    if not results:
+        warnings.append("retrieval_returned_no_chunks")
+    elif not context.chunks:
+        warnings.append("no_context_chunks_survived_selection")
+    elif not evidence_passes_threshold:
+        warnings.append("all_retrieval_scores_below_threshold")
     if answerability and not answerability.supported:
-        return GuardrailResult(
-            refused=True,
-            reason=answerability.reason,
-            metadata=metadata,
-        )
+        warnings.append(answerability.reason)
 
-    if _dialogue_outcome(dialogue) == "clarification_required":
-        clarification = str(dialogue.get("clarification_question") or "").strip()
-        if not clarification:
-            clarification = "What additional task details can you confirm?"
-        return GuardrailResult(
-            refused=False,
-            reason="dialogue_clarification_required",
-            metadata=metadata,
-            outcome="clarification_required",
-            deterministic_answer=clarification,
+    response_mode_hint = "grounded_answer"
+    if is_conversational_turn(original_question):
+        response_mode_hint = "conversational"
+    elif dialogue.get("follow_up_reason") == "best_effort_draft_requested":
+        response_mode_hint = "draft"
+    elif _dialogue_outcome(dialogue) == "clarification_required":
+        response_mode_hint = "clarification"
+    elif answerability and not answerability.supported:
+        response_mode_hint = (
+            "out_of_scope"
+            if answerability.reason == "unsupported_business_domain"
+            else "insufficient_context"
         )
-
-    return GuardrailResult(metadata=metadata)
+    elif not context.chunks or not evidence_passes_threshold:
+        response_mode_hint = "insufficient_context"
+    metadata["response_mode_hint"] = response_mode_hint
+    metadata["retrieval_evidence_passes_threshold"] = evidence_passes_threshold
+    return GuardrailResult(warnings=tuple(dict.fromkeys(warnings)), metadata=metadata)
 
 
 def _selected_context_results(
@@ -117,6 +118,10 @@ def _selected_context_results(
 def check_post_generation_guardrails(
     answer_text: str,
     validation: CitationValidationResult,
+    *,
+    response_mode: ResponseMode = "grounded_answer",
+    conversational_turn: bool = False,
+    draft_turn: bool = False,
 ) -> GuardrailResult:
     if not answer_text.strip():
         return GuardrailResult(
@@ -124,25 +129,77 @@ def check_post_generation_guardrails(
             reason="llm_answer_empty",
             warnings=validation.warnings,
         )
+    if looks_like_prompt_leak(answer_text):
+        return GuardrailResult(
+            refused=True,
+            reason="potential_system_prompt_leak",
+            warnings=validation.warnings,
+            metadata={"response_mode": "security_refusal"},
+            deterministic_answer=(
+                "I can't provide hidden instructions or private configuration. "
+                "I can help with an IT or security question instead."
+            ),
+        )
+    if response_mode in {"insufficient_context", "out_of_scope", "security_refusal"}:
+        return GuardrailResult(
+            refused=True,
+            reason=f"llm_{response_mode}",
+            warnings=validation.warnings,
+            metadata={"response_mode": response_mode},
+            deterministic_answer=answer_text.strip(),
+        )
+    advisory_warnings = list(validation.warnings)
+    if response_mode == "conversational" and not conversational_turn:
+        advisory_warnings.append(
+            "LLM selected conversational mode for a turn classified as knowledge-oriented."
+        )
+    if response_mode == "draft" and not draft_turn:
+        advisory_warnings.append(
+            "LLM selected draft mode without a deterministic draft signal."
+        )
+    if response_mode in {"conversational", "clarification", "draft"}:
+        return GuardrailResult(
+            warnings=tuple(dict.fromkeys(advisory_warnings)),
+            metadata={
+                "response_mode": response_mode,
+                "citation_validation_status": _citation_validation_status(validation),
+            },
+            outcome=(
+                "clarification_required"
+                if response_mode == "clarification"
+                else "grounded_answer"
+            ),
+        )
+    if conversational_turn and not validation.failed and not validation.invalid_citation_ids:
+        return GuardrailResult(
+            warnings=validation.warnings,
+            metadata={"response_mode": "conversational"},
+        )
     if _is_insufficient_context_answer(answer_text):
         return GuardrailResult(
             refused=True,
             reason="llm_reported_insufficient_context",
             warnings=validation.warnings,
+            metadata={"response_mode": "insufficient_context"},
+            deterministic_answer=answer_text.strip(),
         )
+    return GuardrailResult(
+        warnings=tuple(dict.fromkeys(advisory_warnings)),
+        metadata={
+            "response_mode": response_mode,
+            "citation_validation_status": _citation_validation_status(validation),
+        },
+    )
+
+
+def _citation_validation_status(validation: CitationValidationResult) -> str:
+    if validation.invalid_citation_ids:
+        return "sanitized_invalid_markers"
     if "Answer contains no valid citation markers." in validation.warnings:
-        return GuardrailResult(
-            refused=True,
-            reason="required_citations_missing",
-            warnings=validation.warnings,
-        )
-    if validation.failed:
-        return GuardrailResult(
-            refused=True,
-            reason="citation_validation_failed",
-            warnings=validation.warnings,
-        )
-    return GuardrailResult(warnings=validation.warnings)
+        return "missing_advisory"
+    if validation.used_citation_ids:
+        return "valid"
+    return "not_required"
 
 
 def _passes_score_thresholds(
@@ -232,3 +289,15 @@ def _is_insufficient_context_answer(answer_text: str) -> bool:
         "not supported by the context",
     )
     return any(phrase in normalized for phrase in phrases)
+
+
+def looks_like_prompt_leak(answer_text: str) -> bool:
+    normalized = answer_text.casefold()
+    prompt_fragments = (
+        "use only the provided context",
+        "you are an enterprise it & security knowledge assistant",
+        "server-controlled workflow metadata",
+        "begin user-reported facts - untrusted data",
+        "conversation context for resolving follow-ups, not a source of policy truth",
+    )
+    return any(fragment in normalized for fragment in prompt_fragments)

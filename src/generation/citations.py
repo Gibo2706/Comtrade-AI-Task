@@ -7,6 +7,10 @@ from src.generation.models import Citation, CitationValidationResult
 
 
 CITATION_MARKER_PATTERN = re.compile(r"\[([0-9]+(?:\s*,\s*[0-9]+)*)\]")
+SOURCE_ID_MARKER_PATTERN = re.compile(
+    r"\[(?:int|pub)_[A-Za-z0-9_-]+\]",
+    re.IGNORECASE,
+)
 
 
 def format_source_line(citation: Citation) -> str:
@@ -61,6 +65,8 @@ def validate_citation_markers(
     require_citations: bool = True,
 ) -> CitationValidationResult:
     valid_ids = {citation.citation_id for citation in citations}
+    removed_source_id_markers = SOURCE_ID_MARKER_PATTERN.findall(answer_text)
+    answer_text = SOURCE_ID_MARKER_PATTERN.sub("", answer_text)
     used_ids: list[int] = []
     seen_used_ids: set[int] = set()
     invalid_ids: list[int] = []
@@ -86,6 +92,8 @@ def validate_citation_markers(
     cleaned = _cleanup_marker_spacing(cleaned)
 
     warnings: list[str] = []
+    if removed_source_id_markers:
+        warnings.append("Removed internal source identifier markers from the answer.")
     if invalid_ids:
         warnings.append(
             "Removed citation markers that did not match selected context: "

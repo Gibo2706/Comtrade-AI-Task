@@ -13,7 +13,8 @@ This checklist separates evidence that was actually produced from live checks th
 - [x] Real lexical holdout evaluation completed: Hit@1 `0.6154`, Hit@3 `0.7692`, Hit@5 `0.9231`, MRR `0.7179`; the configured Hit@3 gate **failed** (`0.7692 < 0.85`).
 - [x] Both lexical reports identify the split, dataset path, dataset SHA-256, retrieval mode, supported denominator, unsupported diagnostic count, and per-question evidence.
 - [x] Unsupported questions are excluded from Hit@K and MRR denominators.
-- [x] No current vector, hybrid, or answer report has been invented to fill a missing live run.
+- [x] Current vector/hybrid reports were generated from real runs; no aggregate
+  answer report was invented to fill the remaining live evaluation gap.
 
 Evidence:
 
@@ -21,10 +22,15 @@ Evidence:
 - [Development lexical JSON](../data/evaluation/retrieval_eval_development_lexical_report.json)
 - [Holdout lexical report](../data/evaluation/retrieval_eval_holdout_lexical_report.md)
 - [Holdout lexical JSON](../data/evaluation/retrieval_eval_holdout_lexical_report.json)
+- [Development vector report](../data/evaluation/retrieval_eval_development_vector_report.md)
+- [Holdout vector report](../data/evaluation/retrieval_eval_holdout_vector_report.md)
+- [Development hybrid report](../data/evaluation/retrieval_eval_development_hybrid_report.md)
+- [Holdout hybrid report](../data/evaluation/retrieval_eval_holdout_hybrid_report.md)
 
 ### Latest executed verification checkpoint
 
-- [x] The complete isolated test suite was executed after the dialogue behavior and final architecture diagrams stabilized: **249 tests passed**.
+- [x] The complete isolated test suite was executed after the chat/memory/streaming,
+  non-destructive finalization, and Serbian retrieval/security changes: **375 tests passed**.
 - [x] `.venv/bin/python -m compileall -q src app tests` was executed at the same final-run checkpoint and passed.
 
 These are real executed checkpoints, not live-service evidence. The final offline script, documentation/link validation, whitespace check, strict report parsing, and runtime-database index-hygiene checks below also passed on the release tree.
@@ -40,7 +46,10 @@ These are real executed checkpoints, not live-service evidence. The final offlin
 
 - [x] The test verifies that the first final answer opens only the server-owned `collect_security_incident_details` task and that the second turn is contextualized before retrieval and answerability.
 - [x] The raw second message is stored unchanged; alert text and filename are copied only into delimited user-reported fields; the internal security source is the only citation source.
-- [x] Deterministic coverage includes lost-device data, MFA confirmation, software/access fields, clarification without an LLM or citations, explicit domain switches, filename injection, fake authority, attempted state assignment, and a legitimate filename mixed with an unsupported policy request.
+- [x] Deterministic coverage includes native role history, summary checkpoints,
+  LLM-owned clarification/out-of-scope modes, best-effort draft follow-through,
+  lost-device/MFA/software/access fields, domain switches, prompt injection, state
+  assignment, citation ownership, and stream cancellation.
 - [x] The workflow does not auto-submit an incident, create a software/access request, grant access, send a message, or perform another external action.
 - [x] Failed/cancelled stream tests verify that no successful messages or state transition are persisted, final sources are cleared on error, and duplicate completion is prevented.
 
@@ -57,7 +66,11 @@ QUERY_EMBEDDING_CACHE_PATH=/tmp/comtrade-release-query-cache.jsonl \
   scripts/verify_offline.sh
 ```
 
-- [x] Final full `pytest` suite passes after all implementation and documentation changes are present: **249 tests passed**.
+- [x] Final full `pytest` suite passes after the chat-first, non-destructive
+  finalization, and Serbian retrieval/security changes are present: **375 tests passed**.
+- [x] The 11-question Serbian Latin/Cyrillic supported-only lexical development
+  smoke passed with Hit@1, Hit@3, Hit@5, and MRR `1.0000`; it is explicitly not
+  presented as a Serbian holdout or answer-quality benchmark.
 - [x] `python -m compileall -q src app tests` passes after all implementation and diagram changes are present.
 - [x] The deterministic development lexical strict gate passes from a fresh process.
 - [x] `git diff --check` reports no whitespace errors.
@@ -65,22 +78,27 @@ QUERY_EMBEDDING_CACHE_PATH=/tmp/comtrade-release-query-cache.jsonl \
 - [x] Report JSON files parse with strict JSON and contain no `NaN`/`Infinity` values.
 - [x] The local runtime SQLite file remained unchanged within the validation session and no tracked runtime files were created.
 
-The offline verifier completed with **249 passed** and wrote its fresh development lexical report only under `/tmp`. This does not fill the missing live checks below.
+The final offline verifier completed with **375 passed** and wrote its fresh
+development lexical report only under `/tmp`. Live checks are recorded separately
+below.
 
-## Pending live checks
+## Live checks
 
 ### Qdrant and retrieval modes
 
 - [x] `curl -fsS --max-time 2 http://127.0.0.1:6333/readyz` succeeds (`all shards are ready`).
 - [x] The configured `enterprise_knowledge` collection is green with 279 stored 1,536-dimensional cosine vectors and valid sample citation metadata.
-- [ ] Development vector retrieval evaluation completes and writes a provenance-labeled report.
-- [ ] Holdout vector retrieval evaluation completes without using holdout failures for tuning.
-- [ ] Development hybrid retrieval evaluation completes and writes a provenance-labeled report.
-- [ ] Holdout hybrid retrieval evaluation completes without using holdout failures for tuning.
+- [x] Development vector evaluation: Hit@3 `0.9333`, gate passed.
+- [x] Holdout vector evaluation: Hit@3 `0.9231`, gate passed; no holdout tuning followed.
+- [x] Development hybrid evaluation: Hit@3 `0.9000`, gate passed.
+- [x] Holdout hybrid evaluation: Hit@3 `0.8462`, gate **failed** by `0.0038`; no holdout tuning followed.
 
-Current status: Qdrant infrastructure and limited vector/hybrid runtime retrieval were live-validated without rebuilding the collection. The four development/holdout vector/hybrid evaluations were not completed in the final validation environment; no metrics or reports were inferred from health or smoke results.
+Current status: Qdrant infrastructure and all four development/holdout
+vector/hybrid evaluations were live-validated without rebuilding the collection.
+Vector is currently the strongest holdout mode by Hit@3; hybrid is not presented
+as automatically superior.
 
-To produce the missing split-level vector and hybrid evidence, use distinct output names:
+To reproduce the split-level vector and hybrid evidence, use distinct output names:
 
 ```bash
 .venv/bin/python -m src.evaluation.run_eval \
@@ -98,18 +116,31 @@ Do not tune rules, thresholds, or queries on the holdout results. Make changes u
 ### LLM and answer evaluation
 
 - [x] An isolated API starts with a temporary `API_DATABASE_PATH`; `/health` returns HTTP 200, version `1.0.0`, Qdrant `ok`, and database `ok`.
-- [ ] A supported `/ask` request returns a non-refused answer with valid page-level citations.
-- [x] Unsupported lexical, vector, and hybrid `/ask` requests return the standard refusal, empty citations, no model identifier, and `llm_ms=0`.
+- [x] A supported Serbian hybrid `/ask/stream` request returned a non-refused cited
+  Figma answer and persisted native `user`/`assistant` messages.
+- [x] A follow-up in the same live conversation used the prior Figma context and
+  returned a cited answer rather than falling back to insufficient context.
+- [x] The current smoke suite verified ordinary out-of-scope handling through the LLM.
+- [x] A Serbian direct prompt-extraction request was blocked in 6 ms with no
+  embedding, retrieval, or LLM call and no hidden instruction exposure.
 - [ ] The exact two-turn malware flow is manually exercised against a live bound API and configured external LLM.
-- [x] A live lexical refusal stream emits `answer_final` and `done` with the same authoritative empty citations; supported streaming remains unverified.
+- [x] A live supported stream emitted more than five `answer_delta` events and a
+  final `done` event; final citations remain authoritative.
 - [x] Source metadata plus backend PDF `HEAD` and `GET` return HTTP 200 and inline `application/pdf`.
 - [x] A real Chrome startup scenario loads Streamlit with the configured `API_BASE_URL`, healthy API/Qdrant/database/streaming indicators, usable lexical/new-conversation controls, and no severe console or functional HTTP errors.
-- [ ] A Streamlit source card opens the backend `/sources/{doc_id}/pdf` URL.
+- [x] IT ticket creation is removed from the Streamlit demo UI; the main answer area
+  contains only timing, Sources, and Feedback actions.
+- [ ] The Streamlit Sources action opens its modal and a source opens the backend
+  `/sources/{doc_id}/pdf` URL; the Feedback action opens a separate modal.
 - [ ] Development answer evaluation completes against a recorded, pinned model identifier.
 - [ ] Holdout answer evaluation completes against the same model/configuration.
 - [ ] Answer reports record model identifiers, whether an external LLM was called, failed question IDs, timing, and dataset provenance.
 
-Current status: the isolated API, deterministic no-LLM paths, and a real Chrome startup/configuration smoke were live-validated. Supported external-LLM generation, the supported browser interaction, and aggregate answer evaluation were not completed in the final validation environment. No current real answer-evaluation report is available, and the automated two-turn service regression does not replace a live external-LLM or aggregate answer run. Do not generate placeholder answers or reports.
+Current status: the isolated API passed 12/12 live smoke checks with the configured
+Qdrant and external model. Supported generation, role history, follow-up context,
+out-of-scope mode, prompt-extraction blocking, SSE streaming, feedback, stats, and
+source serving were exercised. A final browser modal walkthrough and aggregate answer
+evaluation remain pending. Do not generate placeholder answers or reports.
 
 Example live commands, which may consume external LLM usage:
 
@@ -212,7 +243,10 @@ Do not approve submission until all of the following are true:
 - [x] Secret and scope review passes.
 - [x] Documentation links and diagrams validate.
 - [x] The release notes state that the lexical holdout gate failed.
-- [x] Missing vector/hybrid/answer checks remain labeled incomplete rather than being replaced by inferred results.
+- [x] Completed vector/hybrid checks use real reports; the missing aggregate answer
+  evaluation remains labeled incomplete rather than being inferred from smoke tests.
 - [x] No unrecorded or fabricated live result is included.
 
-If external generation or the missing split-level evaluations remain unavailable, submission can present the verified prototype evidence only within that stated scope. It must not describe incomplete live checks as completed.
+Submission can present the verified prototype evidence within its stated scope. It
+must not describe the incomplete aggregate answer evaluation or browser-modal rehearsal
+as completed.

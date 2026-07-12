@@ -1,0 +1,1200 @@
+{
+  "evaluation": {
+    "adjusted_score_semantics": "deterministic_post_ranking_score",
+    "base_score_semantics": "normalized_rrf_ranking_score",
+    "candidate_k": 30,
+    "chunks_identity_scope": "evaluated_retrieval_corpus",
+    "chunks_path": "data/processed/chunks.jsonl",
+    "chunks_sha256": "ae80f2bb984477c5d670c867a157b30516231eac231c066965c50e0db92f5bb3",
+    "code_revision": "ae0fb3af9bf3",
+    "dataset_limit": null,
+    "dataset_path": "data/evaluation/questions_serbian.jsonl",
+    "dataset_sha256": "040bd95995c4d7dc58d54ce78d6a27293919a2d9921476f0868cd0e3bd06dfbd",
+    "dataset_split": "custom",
+    "dataset_total_question_count": 11,
+    "evaluated_at_utc": "2026-07-12T20:38:35Z",
+    "evaluated_question_count": 11,
+    "external_embeddings_required": true,
+    "external_llm_may_be_called": false,
+    "hybrid_lexical_enabled": true,
+    "hybrid_rrf_k": 60,
+    "post_ranking_enabled": true,
+    "qdrant_required": true,
+    "retrieval_mode": "hybrid",
+    "top_k": 8,
+    "working_tree_dirty": true
+  },
+  "metrics": {
+    "average_hybrid_total_ms": 243,
+    "average_lexical_ms": 73,
+    "average_qdrant_search_ms": 7,
+    "average_retrieval_latency_ms": 243,
+    "expected_source_hit_at_1": 1.0,
+    "expected_source_hit_at_3": 1.0,
+    "expected_source_hit_at_5": 1.0,
+    "internal_preference_rate": 1.0,
+    "mrr": 1.0,
+    "p50_retrieval_latency_ms": 131,
+    "p95_retrieval_latency_ms": 1376,
+    "page_labeled_supported_question_count": 0,
+    "supported_expected_page_match_rate": null,
+    "supported_expected_source_match_rate": 1.0,
+    "supported_hit_at_1": 1.0,
+    "supported_hit_at_3": 1.0,
+    "supported_hit_at_5": 1.0,
+    "supported_mrr": 1.0,
+    "supported_question_count": 11,
+    "total_questions": 11,
+    "unsupported_average_top_adjusted_score": null,
+    "unsupported_average_top_retrieval_score": null,
+    "unsupported_average_top_vector_similarity": null,
+    "unsupported_low_confidence_retrieval_rate": null,
+    "unsupported_nonempty_retrieval_rate": 0.0,
+    "unsupported_question_count": 0,
+    "unsupported_vector_score_question_count": 0
+  },
+  "mode": "retrieval",
+  "quality_gates": {
+    "failures": {},
+    "thresholds": {
+      "supported_hit_at_3": 0.85
+    }
+  },
+  "questions": [
+    {
+      "category": "security_incident",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_security_escalation_matrix"
+      ],
+      "id": "sr_phishing_link_001",
+      "latency_ms": 1376,
+      "question": "Kliknuo sam na sumnjiv link, \u0161ta treba odmah da uradim?",
+      "returned_adjusted_scores": [
+        1.135,
+        1.103498,
+        1.095689,
+        0.961513,
+        0.957345,
+        0.932842,
+        0.924801,
+        0.900692
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.968498,
+        0.960689,
+        0.921513,
+        0.917345,
+        0.892842,
+        0.884801,
+        0.860692
+      ],
+      "returned_page_ranges": [
+        [
+          5,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          11,
+          13
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "pub_cisa_phishing_guidance",
+        "pub_cisa_phishing_guidance",
+        "pub_cisa_phishing_guidance",
+        "pub_cisa_phishing_guidance",
+        "pub_cisa_phishing_guidance"
+      ],
+      "returned_vector_scores": [
+        0.4296211,
+        0.36364314,
+        0.36608994,
+        0.3715587,
+        0.35295385,
+        0.33716252,
+        0.3393677,
+        0.32634827
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 9,
+        "hybrid_lexical_ms": 142,
+        "hybrid_ms": 1375,
+        "hybrid_total_ms": 1375,
+        "hybrid_vector_ms": 1223,
+        "lexical_index_ms": 72,
+        "lexical_ms": 142,
+        "lexical_search_ms": 70,
+        "post_ranking_ms": 9,
+        "qdrant_search_ms": 9,
+        "rrf_fusion_ms": 0,
+        "total_ms": 1375
+      }
+    },
+    {
+      "category": "security_incident",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_security_escalation_matrix"
+      ],
+      "id": "sr_credentials_002",
+      "latency_ms": 140,
+      "question": "Uneo sam lozinku na sumnjivom sajtu, \u0161ta sada?",
+      "returned_adjusted_scores": [
+        1.135,
+        1.103498,
+        1.103498,
+        1.061156,
+        0.950651,
+        0.932842,
+        0.893189,
+        0.855653
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.968498,
+        0.968498,
+        0.926156,
+        0.910651,
+        0.892842,
+        0.853189,
+        0.815653
+      ],
+      "returned_page_ranges": [
+        [
+          5,
+          6
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          4,
+          6
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "pub_cisa_phishing_guidance",
+        "pub_cisa_phishing_guidance",
+        "pub_cisa_phishing_guidance",
+        "pub_cisa_phishing_guidance"
+      ],
+      "returned_vector_scores": [
+        0.47024518,
+        0.4487687,
+        0.4210359,
+        0.39567608,
+        0.40276393,
+        0.41374734,
+        0.3863586,
+        0.3872301
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 8,
+        "hybrid_lexical_ms": 73,
+        "hybrid_ms": 140,
+        "hybrid_total_ms": 140,
+        "hybrid_vector_ms": 57,
+        "lexical_index_ms": 0,
+        "lexical_ms": 73,
+        "lexical_search_ms": 72,
+        "post_ranking_ms": 9,
+        "qdrant_search_ms": 9,
+        "rrf_fusion_ms": 0,
+        "total_ms": 140
+      }
+    },
+    {
+      "category": "security_incident",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_security_escalation_matrix"
+      ],
+      "id": "sr_malware_003",
+      "latency_ms": 145,
+      "question": "Mislim da imam virus sa piratske igrice na poslovnom ra\u010dunaru.",
+      "returned_adjusted_scores": [
+        1.135,
+        1.105321,
+        1.103483,
+        1.032828,
+        0.92289,
+        0.919374,
+        0.917864,
+        0.890274
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.970321,
+        0.968483,
+        0.897828,
+        0.91289,
+        0.909374,
+        0.907864,
+        0.880274
+      ],
+      "returned_page_ranges": [
+        [
+          5,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          40,
+          41
+        ],
+        [
+          24,
+          25
+        ],
+        [
+          10,
+          11
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "pub_cisa_phishing_guidance",
+        "pub_nist_sp_800_61r3",
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_phishing_guidance"
+      ],
+      "returned_vector_scores": [
+        0.37976784,
+        0.36061367,
+        0.37260443,
+        0.33377743,
+        0.36845785,
+        0.34164482,
+        0.3451277,
+        0.3527902
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 9,
+        "hybrid_lexical_ms": 73,
+        "hybrid_ms": 144,
+        "hybrid_total_ms": 144,
+        "hybrid_vector_ms": 62,
+        "lexical_index_ms": 0,
+        "lexical_ms": 73,
+        "lexical_search_ms": 73,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 10,
+        "rrf_fusion_ms": 0,
+        "total_ms": 144
+      }
+    },
+    {
+      "category": "lost_device",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_security_escalation_matrix"
+      ],
+      "id": "sr_lost_laptop_004",
+      "latency_ms": 121,
+      "question": "Ukrali su mi poslovni laptop, kome da prijavim?",
+      "returned_adjusted_scores": [
+        1.135,
+        1.111062,
+        1.075465,
+        1.074351,
+        1.036786,
+        0.997842,
+        0.891393,
+        0.873437
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.976062,
+        0.940465,
+        0.939351,
+        0.931786,
+        0.892842,
+        0.881393,
+        0.863437
+      ],
+      "returned_page_ranges": [
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          23,
+          24
+        ],
+        [
+          31,
+          32
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "int_internal_it_service_catalog",
+        "int_internal_it_service_catalog",
+        "pub_cisa_stopransomware_guide",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.52833116,
+        0.4191394,
+        0.4212541,
+        0.35873154,
+        0.3818112,
+        0.33456737,
+        0.3716321,
+        0.36532736
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 8,
+        "hybrid_lexical_ms": 59,
+        "hybrid_ms": 121,
+        "hybrid_total_ms": 121,
+        "hybrid_vector_ms": 53,
+        "lexical_index_ms": 0,
+        "lexical_ms": 59,
+        "lexical_search_ms": 59,
+        "post_ranking_ms": 7,
+        "qdrant_search_ms": 8,
+        "rrf_fusion_ms": 0,
+        "total_ms": 121
+      }
+    },
+    {
+      "category": "security_incident",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_security_escalation_matrix"
+      ],
+      "id": "sr_mfa_cyrillic_005",
+      "latency_ms": 120,
+      "question": "\u041e\u0434\u043e\u0431\u0440\u0438\u043e \u0441\u0430\u043c \u0441\u0443\u043c\u045a\u0438\u0432 MFA \u0437\u0430\u0445\u0442\u0435\u0432, \u0448\u0442\u0430 \u0441\u0430\u0434\u0430?",
+      "returned_adjusted_scores": [
+        1.135,
+        1.066971,
+        0.971813,
+        0.93732,
+        0.897668,
+        0.872394,
+        0.871781,
+        0.87058
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.931971,
+        0.961813,
+        0.92732,
+        0.867668,
+        0.832394,
+        0.831781,
+        0.83058
+      ],
+      "returned_page_ranges": [
+        [
+          3,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          75,
+          76
+        ],
+        [
+          73,
+          75
+        ],
+        [
+          15,
+          16
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "pub_cisa_phishing_guidance",
+        "pub_cisa_phishing_guidance",
+        "int_internal_security_escalation_matrix",
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_63b4"
+      ],
+      "returned_vector_scores": [
+        0.45713827,
+        0.40108663,
+        0.4516936,
+        0.42376894,
+        0.37524876,
+        0.38904828,
+        0.40033424,
+        0.4168843
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 6,
+        "hybrid_lexical_ms": 61,
+        "hybrid_ms": 120,
+        "hybrid_total_ms": 120,
+        "hybrid_vector_ms": 50,
+        "lexical_index_ms": 0,
+        "lexical_ms": 61,
+        "lexical_search_ms": 61,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 120
+      }
+    },
+    {
+      "category": "software_request",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_software_request_process"
+      ],
+      "id": "sr_figma_006",
+      "latency_ms": 130,
+      "question": "Kako da zatra\u017eim Figma softver?",
+      "returned_adjusted_scores": [
+        1.135,
+        1.111062,
+        1.111062,
+        1.053591,
+        1.025793,
+        0.997345,
+        0.98415,
+        0.934455
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.976062,
+        0.976062,
+        0.918591,
+        0.945793,
+        0.917345,
+        0.90415,
+        0.924455
+      ],
+      "returned_page_ranges": [
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_software_request_process",
+        "int_internal_software_request_process",
+        "int_internal_software_request_process",
+        "int_internal_software_request_process",
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "pub_new_hampshire_non_standard_software_request_procedure"
+      ],
+      "returned_vector_scores": [
+        0.5306749,
+        0.5144604,
+        0.47714767,
+        0.44313437,
+        0.40334153,
+        0.38799578,
+        0.34715143,
+        0.37202275
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 8,
+        "hybrid_lexical_ms": 71,
+        "hybrid_ms": 130,
+        "hybrid_total_ms": 130,
+        "hybrid_vector_ms": 51,
+        "lexical_index_ms": 0,
+        "lexical_ms": 71,
+        "lexical_search_ms": 71,
+        "post_ranking_ms": 7,
+        "qdrant_search_ms": 8,
+        "rrf_fusion_ms": 0,
+        "total_ms": 130
+      }
+    },
+    {
+      "category": "software_request",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_software_request_process"
+      ],
+      "id": "sr_license_007",
+      "latency_ms": 131,
+      "question": "Treba mi nova pla\u0107ena softverska licenca i odobrenje.",
+      "returned_adjusted_scores": [
+        1.135,
+        1.111062,
+        1.103498,
+        1.061156,
+        1.018684,
+        1.004455,
+        0.971699,
+        0.934455
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.976062,
+        0.968498,
+        0.926156,
+        0.938684,
+        0.924455,
+        0.891699,
+        0.924455
+      ],
+      "returned_page_ranges": [
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_software_request_process",
+        "int_internal_software_request_process",
+        "int_internal_software_request_process",
+        "int_internal_software_request_process",
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "pub_new_hampshire_non_standard_software_request_procedure"
+      ],
+      "returned_vector_scores": [
+        0.5516521,
+        0.5182835,
+        0.48178545,
+        0.4932796,
+        0.40883934,
+        0.4132157,
+        0.35915282,
+        0.39626262
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 9,
+        "hybrid_lexical_ms": 66,
+        "hybrid_ms": 131,
+        "hybrid_total_ms": 131,
+        "hybrid_vector_ms": 56,
+        "lexical_index_ms": 0,
+        "lexical_ms": 66,
+        "lexical_search_ms": 66,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 8,
+        "rrf_fusion_ms": 0,
+        "total_ms": 131
+      }
+    },
+    {
+      "category": "access_request",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_access_request_process"
+      ],
+      "id": "sr_access_008",
+      "latency_ms": 138,
+      "question": "Treba mi administratorski pristup produkcijskom sistemu.",
+      "returned_adjusted_scores": [
+        1.135,
+        1.127128,
+        1.118998,
+        1.073924,
+        1.040874,
+        0.998054,
+        0.984548,
+        0.980101
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.992128,
+        0.983998,
+        0.938924,
+        0.960874,
+        0.918054,
+        0.904548,
+        0.900101
+      ],
+      "returned_page_ranges": [
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "int_internal_software_request_process",
+        "int_internal_software_request_process",
+        "int_internal_software_request_process",
+        "int_internal_software_request_process"
+      ],
+      "returned_vector_scores": [
+        0.5190906,
+        0.5475031,
+        0.51225835,
+        0.44247538,
+        0.4694454,
+        0.41667998,
+        0.41051057,
+        0.46590346
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 8,
+        "hybrid_lexical_ms": 72,
+        "hybrid_ms": 138,
+        "hybrid_total_ms": 138,
+        "hybrid_vector_ms": 56,
+        "lexical_index_ms": 0,
+        "lexical_ms": 72,
+        "lexical_search_ms": 72,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 138
+      }
+    },
+    {
+      "category": "service_desk_priority",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_it_service_catalog"
+      ],
+      "id": "sr_p1_009",
+      "latency_ms": 133,
+      "question": "Koje je vreme odziva za P1 incident?",
+      "returned_adjusted_scores": [
+        1.135,
+        1.080793,
+        1.080793,
+        1.032059,
+        1.023871,
+        1.008254,
+        0.890938,
+        0.879929
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.945793,
+        0.945793,
+        0.897059,
+        0.983871,
+        0.968254,
+        0.890938,
+        0.879929
+      ],
+      "returned_page_ranges": [
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          35,
+          37
+        ],
+        [
+          34,
+          35
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_it_service_catalog",
+        "int_internal_it_service_catalog",
+        "int_internal_it_service_catalog",
+        "int_internal_it_service_catalog",
+        "pub_eu_oots_service_desk_sla",
+        "pub_eu_oots_service_desk_sla",
+        "pub_nist_sp_800_61r3",
+        "pub_nist_sp_800_61r3"
+      ],
+      "returned_vector_scores": [
+        0.565399,
+        0.5182868,
+        0.48217496,
+        0.43172085,
+        0.56008285,
+        0.5386393,
+        0.44476438,
+        0.4454326
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 7,
+        "hybrid_lexical_ms": 69,
+        "hybrid_ms": 133,
+        "hybrid_total_ms": 133,
+        "hybrid_vector_ms": 56,
+        "lexical_index_ms": 0,
+        "lexical_ms": 69,
+        "lexical_search_ms": 69,
+        "post_ranking_ms": 7,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 133
+      }
+    },
+    {
+      "category": "data_classification",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "pub_lshtm_data_classification_policy"
+      ],
+      "id": "sr_confidential_010",
+      "latency_ms": 124,
+      "question": "\u0160ta su poverljivi podaci i kako se klasifikuju?",
+      "returned_adjusted_scores": [
+        1.03,
+        1.006062,
+        1.006062,
+        0.877386,
+        0.869837,
+        0.826964,
+        0.778055,
+        0.486562
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.976062,
+        0.976062,
+        0.867386,
+        0.859837,
+        0.816964,
+        0.768055,
+        0.476562
+      ],
+      "returned_page_ranges": [
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          35,
+          35
+        ],
+        [
+          46,
+          47
+        ],
+        [
+          121,
+          123
+        ],
+        [
+          35,
+          36
+        ],
+        [
+          42,
+          43
+        ]
+      ],
+      "returned_sources": [
+        "pub_lshtm_data_classification_policy",
+        "pub_lshtm_data_classification_policy",
+        "pub_lshtm_data_classification_policy",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.54180515,
+        0.5275036,
+        0.47535726,
+        0.35704917,
+        0.35557896,
+        0.35421717,
+        0.33613166,
+        0.3952933
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 8,
+        "hybrid_lexical_ms": 62,
+        "hybrid_ms": 124,
+        "hybrid_total_ms": 124,
+        "hybrid_vector_ms": 52,
+        "lexical_index_ms": 0,
+        "lexical_ms": 62,
+        "lexical_search_ms": 62,
+        "post_ranking_ms": 9,
+        "qdrant_search_ms": 6,
+        "rrf_fusion_ms": 0,
+        "total_ms": 124
+      }
+    },
+    {
+      "category": "security_incident",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_security_escalation_matrix"
+      ],
+      "id": "sr_data_leak_011",
+      "latency_ms": 122,
+      "question": "Slu\u010dajno sam podelio osetljive podatke, \u0161ta treba da uradim?",
+      "returned_adjusted_scores": [
+        1.135,
+        1.111372,
+        1.1035,
+        1.039548,
+        0.979943,
+        0.971109,
+        0.964879,
+        0.935222
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.976372,
+        0.9685,
+        0.904548,
+        0.969943,
+        0.961109,
+        0.884879,
+        0.925222
+      ],
+      "returned_page_ranges": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "pub_lshtm_data_classification_policy",
+        "pub_lshtm_data_classification_policy",
+        "int_internal_access_request_process",
+        "pub_lshtm_data_classification_policy"
+      ],
+      "returned_vector_scores": [
+        0.47236425,
+        0.45788875,
+        0.47008324,
+        0.40468574,
+        0.48330438,
+        0.45620906,
+        0.4006915,
+        0.4130057
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 7,
+        "hybrid_lexical_ms": 64,
+        "hybrid_ms": 121,
+        "hybrid_total_ms": 121,
+        "hybrid_vector_ms": 50,
+        "lexical_index_ms": 0,
+        "lexical_ms": 64,
+        "lexical_search_ms": 64,
+        "post_ranking_ms": 6,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 121
+      }
+    }
+  ],
+  "retrieval_mode": "hybrid",
+  "schema_version": "2.0"
+}

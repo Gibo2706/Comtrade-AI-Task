@@ -44,6 +44,7 @@ def test_lost_and_stolen_device_queries_are_security_incidents() -> None:
         "What should I do if my laptop is stolen?",
         "I lost my company phone, what now?",
         "My work device was stolen",
+        "I think someone stole my laptop; I lost it now.",
     )
 
     for query in queries:
@@ -54,6 +55,17 @@ def test_lost_and_stolen_device_queries_are_security_incidents() -> None:
         assert intent.is_procedural is True
         assert intent.is_incident_or_security_action is True
         assert "security_escalation" in intent.detected_topics
+
+
+def test_unexpected_mfa_prompt_is_a_security_incident() -> None:
+    intent = classify_query("I received an unexpected MFA prompt.")
+
+    assert intent.query_type == "security_incident"
+    assert intent.prefer_internal is True
+    assert intent.is_procedural is True
+    assert intent.is_incident_or_security_action is True
+    assert "security_escalation" in intent.detected_topics
+    assert "mfa_authentication" in intent.detected_topics
 
 
 def test_general_phishing_definition_does_not_prefer_internal() -> None:

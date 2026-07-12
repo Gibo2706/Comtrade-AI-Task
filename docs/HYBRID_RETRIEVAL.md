@@ -119,14 +119,13 @@ The current release evidence revalidated lexical retrieval offline on both
 development and frozen holdout splits. See
 [Evaluation Results](EVALUATION_RESULTS.md) for metrics and provenance.
 
-Live release validation confirmed that the configured Qdrant collection is
-green and contains 279 stored 1,536-dimensional cosine vectors. Vector and
-hybrid runtime retrieval were exercised through deterministic unsupported API
-requests, but full development/holdout benchmarks were not completed in the
-final validation environment. Historical hybrid numbers
-are not substituted: they predate the corrected supported-only schema-v2
-methodology and are not current release evidence. Re-run both modes against the
-same dataset and chunk hashes before comparing them with lexical results:
+Live release validation confirmed that the configured Qdrant collection is green
+and contains 279 stored 1,536-dimensional cosine vectors. Current schema-v2 vector
+and hybrid reports use the same datasets and chunk hash as lexical retrieval. Vector
+passes the development and holdout Hit@3 gate (`0.9333` and `0.9231`). Hybrid passes
+development (`0.9000`) and narrowly fails holdout (`0.8462 < 0.85`). This is a useful
+finding: RRF combines complementary rankings but is not guaranteed to beat the best
+single retriever. Reproduce with:
 
 ```bash
 .venv/bin/python -m src.evaluation.run_eval \

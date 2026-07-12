@@ -28,16 +28,29 @@ class StoredMessage(Protocol):
 
 def build_conversation_context(
     messages: Iterable[StoredMessage],
-    max_turns: int = 6,
+    max_turns: int | None = None,
+    summary_text: str | None = None,
 ) -> tuple[dict[str, str], ...]:
-    if max_turns <= 0:
-        return ()
+    context: list[dict[str, str]] = []
+    summary = _compact_history(summary_text or "")
+    if summary:
+        context.append(
+            {
+                "role": "summary",
+                "content": summary[:8000],
+            }
+        )
+    if max_turns is not None and max_turns <= 0:
+        return tuple(context)
     allowed_messages = [
         {"role": message.role, "content": _compact_history(message.content)}
         for message in messages
         if message.role in {"user", "assistant"} and _compact_history(message.content)
     ]
-    return tuple(allowed_messages[-max_turns * 2 :])
+    if max_turns is not None:
+        allowed_messages = allowed_messages[-max_turns * 2 :]
+    context.extend(allowed_messages)
+    return tuple(context)
 
 
 def expand_follow_up_query(question: str, messages: Iterable[StoredMessage]) -> str:

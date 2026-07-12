@@ -1,0 +1,2724 @@
+{
+  "evaluation": {
+    "adjusted_score_semantics": "deterministic_post_ranking_score",
+    "base_score_semantics": "normalized_rrf_ranking_score",
+    "candidate_k": 30,
+    "chunks_identity_scope": "evaluated_retrieval_corpus",
+    "chunks_path": "data/processed/chunks.jsonl",
+    "chunks_sha256": "ae80f2bb984477c5d670c867a157b30516231eac231c066965c50e0db92f5bb3",
+    "code_revision": "ae0fb3af9bf3",
+    "dataset_limit": null,
+    "dataset_path": "data/evaluation/questions_holdout.jsonl",
+    "dataset_sha256": "78c242e9a1a653b200073afb1048cdc741376c5f344121f81ead7718f079b561",
+    "dataset_split": "holdout",
+    "dataset_total_question_count": 26,
+    "evaluated_at_utc": "2026-07-12T20:40:24Z",
+    "evaluated_question_count": 26,
+    "external_embeddings_required": true,
+    "external_llm_may_be_called": false,
+    "hybrid_lexical_enabled": true,
+    "hybrid_rrf_k": 60,
+    "post_ranking_enabled": true,
+    "qdrant_required": true,
+    "retrieval_mode": "hybrid",
+    "top_k": 8,
+    "working_tree_dirty": true
+  },
+  "metrics": {
+    "average_hybrid_total_ms": 177,
+    "average_lexical_ms": 67,
+    "average_qdrant_search_ms": 7,
+    "average_retrieval_latency_ms": 177,
+    "expected_source_hit_at_1": 0.7692,
+    "expected_source_hit_at_3": 0.8462,
+    "expected_source_hit_at_5": 0.8462,
+    "internal_preference_rate": 0.625,
+    "mrr": 0.8205,
+    "p50_retrieval_latency_ms": 130,
+    "p95_retrieval_latency_ms": 191,
+    "page_labeled_supported_question_count": 0,
+    "supported_expected_page_match_rate": null,
+    "supported_expected_source_match_rate": 0.9231,
+    "supported_hit_at_1": 0.7692,
+    "supported_hit_at_3": 0.8462,
+    "supported_hit_at_5": 0.8462,
+    "supported_mrr": 0.8205,
+    "supported_question_count": 13,
+    "total_questions": 26,
+    "unsupported_average_top_adjusted_score": 1.0315,
+    "unsupported_average_top_retrieval_score": 1.0,
+    "unsupported_average_top_vector_similarity": 0.3181,
+    "unsupported_low_confidence_retrieval_rate": 0.5385,
+    "unsupported_nonempty_retrieval_rate": 1.0,
+    "unsupported_question_count": 13,
+    "unsupported_vector_score_question_count": 13
+  },
+  "mode": "retrieval",
+  "quality_gates": {
+    "failures": {
+      "supported_hit_at_3": {
+        "threshold": 0.85,
+        "value": 0.8462
+      }
+    },
+    "thresholds": {
+      "supported_hit_at_3": 0.85
+    }
+  },
+  "questions": [
+    {
+      "category": "security_incident",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 6,
+      "expected_sources": [
+        "int_internal_security_escalation_matrix"
+      ],
+      "id": "holdout_credential_capture_001",
+      "latency_ms": 1298,
+      "question": "A fake sign-in page captured my work password; what actions should I take now?",
+      "returned_adjusted_scores": [
+        1.01,
+        0.99755,
+        0.975235,
+        0.958805,
+        0.957397,
+        0.943691,
+        0.900323,
+        0.882273
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.98755,
+        0.965235,
+        0.948805,
+        0.947397,
+        0.943691,
+        0.900323,
+        0.872273
+      ],
+      "returned_page_ranges": [
+        [
+          69,
+          71
+        ],
+        [
+          71,
+          73
+        ],
+        [
+          23,
+          24
+        ],
+        [
+          21,
+          22
+        ],
+        [
+          24,
+          25
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          13,
+          14
+        ]
+      ],
+      "returned_sources": [
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_63b4",
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_stopransomware_guide",
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "pub_cisa_stopransomware_guide"
+      ],
+      "returned_vector_scores": [
+        0.37944764,
+        0.3838238,
+        0.41411662,
+        0.3667667,
+        0.3983099,
+        0.38429183,
+        0.39553145,
+        0.34136325
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 11,
+        "hybrid_lexical_ms": 142,
+        "hybrid_ms": 1298,
+        "hybrid_total_ms": 1298,
+        "hybrid_vector_ms": 1144,
+        "lexical_index_ms": 71,
+        "lexical_ms": 142,
+        "lexical_search_ms": 71,
+        "post_ranking_ms": 11,
+        "qdrant_search_ms": 11,
+        "rrf_fusion_ms": 0,
+        "total_ms": 1298
+      }
+    },
+    {
+      "category": "lost_device",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_security_escalation_matrix"
+      ],
+      "id": "holdout_missing_tablet_002",
+      "latency_ms": 138,
+      "question": "A company tablet disappeared while I was travelling. Who needs to know?",
+      "returned_adjusted_scores": [
+        1.0,
+        0.930422,
+        0.860911,
+        0.852764,
+        0.549307,
+        0.548148,
+        0.540747,
+        0.540747
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.930422,
+        0.850911,
+        0.852764,
+        0.539307,
+        0.548148,
+        0.530747,
+        0.530747
+      ],
+      "returned_page_ranges": [
+        [
+          2,
+          4
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          34,
+          35
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          42,
+          43
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          35,
+          35
+        ],
+        [
+          4,
+          6
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_security_escalation_matrix",
+        "int_internal_security_escalation_matrix",
+        "pub_nist_sp_800_46r2",
+        "pub_lshtm_data_classification_policy",
+        "pub_nist_sp_800_46r2",
+        "int_internal_software_request_process",
+        "pub_nist_sp_800_46r2",
+        "pub_cisa_phishing_guidance"
+      ],
+      "returned_vector_scores": [
+        0.44219527,
+        0.3500896,
+        0.34591737,
+        0.3160957,
+        0.39869604,
+        null,
+        0.39502037,
+        null
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 14,
+        "hybrid_lexical_ms": 65,
+        "hybrid_ms": 138,
+        "hybrid_total_ms": 138,
+        "hybrid_vector_ms": 62,
+        "lexical_index_ms": 0,
+        "lexical_ms": 65,
+        "lexical_search_ms": 65,
+        "post_ranking_ms": 10,
+        "qdrant_search_ms": 9,
+        "rrf_fusion_ms": 0,
+        "total_ms": 138
+      }
+    },
+    {
+      "category": "mfa",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [
+        "int_internal_it_service_catalog"
+      ],
+      "id": "holdout_missing_security_key_003",
+      "latency_ms": 132,
+      "question": "My hardware security key for MFA is missing and I cannot sign in. What is the recovery path?",
+      "returned_adjusted_scores": [
+        1.04,
+        0.9904,
+        0.904055,
+        0.862458,
+        0.855073,
+        0.811624,
+        0.80947,
+        0.807544
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.9504,
+        0.864055,
+        0.822458,
+        0.815073,
+        0.801624,
+        0.76947,
+        0.767544
+      ],
+      "returned_page_ranges": [
+        [
+          75,
+          76
+        ],
+        [
+          107,
+          113
+        ],
+        [
+          49,
+          50
+        ],
+        [
+          52,
+          54
+        ],
+        [
+          38,
+          39
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          89,
+          92
+        ],
+        [
+          69,
+          71
+        ]
+      ],
+      "returned_sources": [
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_63b4",
+        "pub_cisa_phishing_guidance",
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_63b4"
+      ],
+      "returned_vector_scores": [
+        0.45760602,
+        0.39363253,
+        0.41016445,
+        0.3762473,
+        0.38604468,
+        0.36507708,
+        0.36142123,
+        0.36508003
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 8,
+        "hybrid_lexical_ms": 64,
+        "hybrid_ms": 132,
+        "hybrid_total_ms": 132,
+        "hybrid_vector_ms": 59,
+        "lexical_index_ms": 0,
+        "lexical_ms": 64,
+        "lexical_search_ms": 63,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 9,
+        "rrf_fusion_ms": 0,
+        "total_ms": 132
+      }
+    },
+    {
+      "category": "software_request",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 2,
+      "expected_sources": [
+        "int_internal_software_request_process"
+      ],
+      "id": "holdout_figma_submission_004",
+      "latency_ms": 125,
+      "question": "Where should an engineer submit a request for a Figma seat?",
+      "returned_adjusted_scores": [
+        1.08,
+        1.072128,
+        1.03486,
+        1.026091,
+        1.019362,
+        1.001133,
+        0.999694,
+        0.984352
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.992128,
+        0.95486,
+        0.946091,
+        0.939362,
+        0.921133,
+        0.919694,
+        0.904352
+      ],
+      "returned_page_ranges": [
+        [
+          4,
+          6
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_it_service_catalog",
+        "int_internal_software_request_process",
+        "int_internal_software_request_process",
+        "int_internal_access_request_process",
+        "int_internal_software_request_process",
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "int_internal_it_service_catalog"
+      ],
+      "returned_vector_scores": [
+        0.3914258,
+        0.34457034,
+        0.3464183,
+        0.34133506,
+        0.3388878,
+        0.27569827,
+        0.34337747,
+        0.33102113
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 11,
+        "hybrid_lexical_ms": 59,
+        "hybrid_ms": 125,
+        "hybrid_total_ms": 125,
+        "hybrid_vector_ms": 58,
+        "lexical_index_ms": 0,
+        "lexical_ms": 59,
+        "lexical_search_ms": 59,
+        "post_ranking_ms": 6,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 125
+      }
+    },
+    {
+      "category": "software_request",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_software_request_process"
+      ],
+      "id": "holdout_unapproved_app_005",
+      "latency_ms": 126,
+      "question": "What checks are required before installing an application that is not on the approved list?",
+      "returned_adjusted_scores": [
+        1.0,
+        0.994344,
+        0.991188,
+        0.973614,
+        0.959088,
+        0.93956,
+        0.899252,
+        0.881308
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.984344,
+        0.991188,
+        0.963614,
+        0.959088,
+        0.93956,
+        0.889252,
+        0.881308
+      ],
+      "returned_page_ranges": [
+        [
+          4,
+          6
+        ],
+        [
+          27,
+          28
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          27,
+          28
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          27,
+          27
+        ],
+        [
+          2,
+          4
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_software_request_process",
+        "pub_nist_sp_800_46r2",
+        "int_internal_software_request_process",
+        "pub_nist_sp_800_46r2",
+        "int_internal_access_request_process",
+        "pub_new_hampshire_non_standard_software_request_procedure",
+        "pub_nist_sp_800_46r2",
+        "pub_trinity_user_access_management_policy"
+      ],
+      "returned_vector_scores": [
+        0.46225834,
+        0.41204083,
+        0.43704617,
+        0.45385486,
+        0.37860638,
+        0.3921062,
+        0.39544702,
+        0.38946766
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 17,
+        "hybrid_lexical_ms": 57,
+        "hybrid_ms": 126,
+        "hybrid_total_ms": 126,
+        "hybrid_vector_ms": 60,
+        "lexical_index_ms": 0,
+        "lexical_ms": 57,
+        "lexical_search_ms": 57,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 6,
+        "rrf_fusion_ms": 0,
+        "total_ms": 126
+      }
+    },
+    {
+      "category": "access_request",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_access_request_process"
+      ],
+      "id": "holdout_temporary_production_006",
+      "latency_ms": 127,
+      "question": "How is short-term production access authorized for an engineer?",
+      "returned_adjusted_scores": [
+        1.135,
+        1.128416,
+        1.126938,
+        1.119367,
+        0.973481,
+        0.860151,
+        0.797779,
+        0.787276
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.993416,
+        0.991938,
+        0.984367,
+        0.893481,
+        0.860151,
+        0.797779,
+        0.887276
+      ],
+      "returned_page_ranges": [
+        [
+          2,
+          4
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          42,
+          43
+        ],
+        [
+          39,
+          40
+        ],
+        [
+          6,
+          9
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "int_internal_software_request_process",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_boku_it_onboarding_checklist"
+      ],
+      "returned_vector_scores": [
+        0.5019568,
+        0.5161957,
+        0.40153754,
+        0.43801594,
+        0.37284657,
+        0.35752878,
+        0.33447963,
+        0.34993297
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 7,
+        "hybrid_lexical_ms": 65,
+        "hybrid_ms": 127,
+        "hybrid_total_ms": 127,
+        "hybrid_vector_ms": 52,
+        "lexical_index_ms": 0,
+        "lexical_ms": 65,
+        "lexical_search_ms": 65,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 127
+      }
+    },
+    {
+      "category": "access_request",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_access_request_process"
+      ],
+      "id": "holdout_remove_permissions_007",
+      "latency_ms": 130,
+      "question": "When a contractor changes role, what should happen to permissions they no longer require?",
+      "returned_adjusted_scores": [
+        1.0,
+        0.968498,
+        0.968254,
+        0.961166,
+        0.931352,
+        0.922277,
+        0.869325,
+        0.853345
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.968498,
+        0.968254,
+        0.961166,
+        0.931352,
+        0.912277,
+        0.859325,
+        0.843345
+      ],
+      "returned_page_ranges": [
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          43,
+          43
+        ],
+        [
+          15,
+          16
+        ],
+        [
+          42,
+          43
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_access_request_process",
+        "pub_trinity_user_access_management_policy",
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "pub_trinity_user_access_management_policy",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_61r3",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.43469328,
+        0.35780156,
+        0.3735599,
+        0.37862694,
+        0.35654777,
+        0.31123716,
+        0.30700633,
+        0.32406572
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 8,
+        "hybrid_lexical_ms": 67,
+        "hybrid_ms": 130,
+        "hybrid_total_ms": 130,
+        "hybrid_vector_ms": 54,
+        "lexical_index_ms": 0,
+        "lexical_ms": 67,
+        "lexical_search_ms": 67,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 130
+      }
+    },
+    {
+      "category": "service_desk_priority",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "int_internal_it_service_catalog"
+      ],
+      "id": "holdout_p1_outage_008",
+      "latency_ms": 136,
+      "question": "How quickly should the Service Desk acknowledge a P1 outage?",
+      "returned_adjusted_scores": [
+        1.135,
+        1.103498,
+        1.066352,
+        1.027842,
+        1.016062,
+        1.000689,
+        0.983753,
+        0.877743
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.968498,
+        0.931352,
+        0.892842,
+        0.976062,
+        0.960689,
+        0.903753,
+        0.877743
+      ],
+      "returned_page_ranges": [
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          35,
+          37
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_it_service_catalog",
+        "int_internal_it_service_catalog",
+        "int_internal_it_service_catalog",
+        "int_internal_it_service_catalog",
+        "pub_eu_oots_service_desk_sla",
+        "pub_eu_oots_service_desk_sla",
+        "int_internal_security_escalation_matrix",
+        "pub_nist_sp_800_61r3"
+      ],
+      "returned_vector_scores": [
+        0.56065273,
+        0.4320128,
+        0.4184936,
+        0.42524832,
+        0.5400681,
+        0.49396074,
+        0.36504945,
+        0.35426062
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 16,
+        "hybrid_lexical_ms": 64,
+        "hybrid_ms": 136,
+        "hybrid_total_ms": 136,
+        "hybrid_vector_ms": 62,
+        "lexical_index_ms": 0,
+        "lexical_ms": 64,
+        "lexical_search_ms": 64,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 136
+      }
+    },
+    {
+      "category": "data_classification",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "pub_lshtm_data_classification_policy"
+      ],
+      "id": "holdout_confidential_handling_009",
+      "latency_ms": 135,
+      "question": "Which handling controls apply to information classified as confidential?",
+      "returned_adjusted_scores": [
+        1.03,
+        1.022128,
+        1.013998,
+        0.807659,
+        0.73251,
+        0.490437,
+        0.490437,
+        0.483046
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.992128,
+        0.983998,
+        0.797659,
+        0.73251,
+        0.480437,
+        0.480437,
+        0.473046
+      ],
+      "returned_page_ranges": [
+        [
+          2,
+          3
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          20,
+          21
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          42,
+          43
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          35,
+          35
+        ]
+      ],
+      "returned_sources": [
+        "pub_lshtm_data_classification_policy",
+        "pub_lshtm_data_classification_policy",
+        "pub_lshtm_data_classification_policy",
+        "pub_nist_sp_800_63b4",
+        "int_internal_security_escalation_matrix",
+        "pub_nist_sp_800_46r2",
+        "pub_eu_oots_service_desk_sla",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.6056425,
+        0.53933513,
+        0.5831865,
+        0.37547556,
+        0.37648058,
+        0.46370494,
+        null,
+        0.4325319
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 10,
+        "hybrid_lexical_ms": 68,
+        "hybrid_ms": 135,
+        "hybrid_total_ms": 135,
+        "hybrid_vector_ms": 57,
+        "lexical_index_ms": 0,
+        "lexical_ms": 68,
+        "lexical_search_ms": 67,
+        "post_ranking_ms": 9,
+        "qdrant_search_ms": 8,
+        "rrf_fusion_ms": 0,
+        "total_ms": 135
+      }
+    },
+    {
+      "category": "security_incident",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "pub_nist_sp_800_61r3"
+      ],
+      "id": "holdout_ir_preparation_010",
+      "latency_ms": 120,
+      "question": "Summarize the preparation activities in the NIST incident-response guidance.",
+      "returned_adjusted_scores": [
+        1.01,
+        0.957136,
+        0.949334,
+        0.909403,
+        0.898865,
+        0.897126,
+        0.872252,
+        0.869702
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.947136,
+        0.939334,
+        0.899403,
+        0.888865,
+        0.887126,
+        0.862252,
+        0.859702
+      ],
+      "returned_page_ranges": [
+        [
+          5,
+          7
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          27,
+          28
+        ],
+        [
+          13,
+          15
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          35,
+          37
+        ],
+        [
+          12,
+          13
+        ],
+        [
+          24,
+          26
+        ]
+      ],
+      "returned_sources": [
+        "pub_nist_sp_800_61r3",
+        "pub_nist_sp_800_61r3",
+        "pub_nist_sp_800_61r3",
+        "pub_nist_sp_800_61r3",
+        "pub_nist_sp_800_61r3",
+        "pub_nist_sp_800_61r3",
+        "pub_nist_sp_800_61r3",
+        "pub_nist_sp_800_61r3"
+      ],
+      "returned_vector_scores": [
+        0.5748155,
+        0.5748296,
+        0.5697986,
+        0.53705215,
+        0.54215217,
+        0.5629802,
+        0.5239116,
+        0.5111185
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 8,
+        "hybrid_lexical_ms": 62,
+        "hybrid_ms": 120,
+        "hybrid_total_ms": 120,
+        "hybrid_vector_ms": 51,
+        "lexical_index_ms": 0,
+        "lexical_ms": 62,
+        "lexical_search_ms": 61,
+        "post_ranking_ms": 6,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 120
+      }
+    },
+    {
+      "category": "security_incident",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "pub_cisa_stopransomware_guide"
+      ],
+      "id": "holdout_ransomware_resilience_011",
+      "latency_ms": 124,
+      "question": "Which preventive measures reduce ransomware impact before an event occurs?",
+      "returned_adjusted_scores": [
+        1.01,
+        0.980388,
+        0.957779,
+        0.934055,
+        0.924738,
+        0.918793,
+        0.893028,
+        0.8904
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.970388,
+        0.947779,
+        0.924055,
+        0.914738,
+        0.908793,
+        0.883028,
+        0.8804
+      ],
+      "returned_page_ranges": [
+        [
+          19,
+          21
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          25,
+          26
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          22,
+          23
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          12,
+          13
+        ],
+        [
+          24,
+          25
+        ]
+      ],
+      "returned_sources": [
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_stopransomware_guide"
+      ],
+      "returned_vector_scores": [
+        0.6678117,
+        0.67410606,
+        0.64860165,
+        0.5989653,
+        0.6001346,
+        0.6408612,
+        0.6264732,
+        0.61613715
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 17,
+        "hybrid_lexical_ms": 56,
+        "hybrid_ms": 124,
+        "hybrid_total_ms": 124,
+        "hybrid_vector_ms": 58,
+        "lexical_index_ms": 0,
+        "lexical_ms": 56,
+        "lexical_search_ms": 56,
+        "post_ranking_ms": 7,
+        "qdrant_search_ms": 6,
+        "rrf_fusion_ms": 0,
+        "total_ms": 124
+      }
+    },
+    {
+      "category": "mfa",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "pub_nist_sp_800_46r2"
+      ],
+      "id": "holdout_remote_work_controls_012",
+      "latency_ms": 135,
+      "question": "What security controls should protect remote work and VPN connections?",
+      "returned_adjusted_scores": [
+        1.01,
+        0.984732,
+        0.984118,
+        0.946923,
+        0.935,
+        0.909789,
+        0.888059,
+        0.866086
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.974732,
+        0.974118,
+        0.936923,
+        0.925,
+        0.899789,
+        0.878059,
+        0.856086
+      ],
+      "returned_page_ranges": [
+        [
+          14,
+          15
+        ],
+        [
+          19,
+          20
+        ],
+        [
+          12,
+          12
+        ],
+        [
+          14,
+          14
+        ],
+        [
+          41,
+          42
+        ],
+        [
+          43,
+          43
+        ],
+        [
+          44,
+          45
+        ],
+        [
+          7,
+          8
+        ]
+      ],
+      "returned_sources": [
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.6539352,
+        0.6204771,
+        0.6253024,
+        0.6449426,
+        0.6040111,
+        0.602391,
+        0.6050839,
+        0.60925734
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 7,
+        "hybrid_lexical_ms": 69,
+        "hybrid_ms": 134,
+        "hybrid_total_ms": 134,
+        "hybrid_vector_ms": 55,
+        "lexical_index_ms": 0,
+        "lexical_ms": 69,
+        "lexical_search_ms": 69,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 134
+      }
+    },
+    {
+      "category": "onboarding",
+      "expected_behavior": "answer",
+      "expected_pages": [],
+      "expected_source_rank": 1,
+      "expected_sources": [
+        "pub_boku_it_onboarding_checklist"
+      ],
+      "id": "holdout_new_starter_setup_013",
+      "latency_ms": 145,
+      "question": "Which accounts and equipment should be arranged for a new employee's first day?",
+      "returned_adjusted_scores": [
+        1.0,
+        0.953941,
+        0.92,
+        0.913507,
+        0.884438,
+        0.873941,
+        0.866755,
+        0.826471
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.953941,
+        1.0,
+        0.913507,
+        0.874438,
+        0.953941,
+        0.856755,
+        0.826471
+      ],
+      "returned_page_ranges": [
+        [
+          1,
+          3
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          6,
+          9
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          39,
+          40
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          43,
+          43
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "returned_sources": [
+        "pub_boku_it_onboarding_checklist",
+        "int_internal_it_service_catalog",
+        "pub_boku_it_onboarding_checklist",
+        "int_internal_it_service_catalog",
+        "pub_nist_sp_800_46r2",
+        "pub_boku_it_onboarding_checklist",
+        "pub_nist_sp_800_46r2",
+        "int_internal_it_service_catalog"
+      ],
+      "returned_vector_scores": [
+        0.45707762,
+        0.34694856,
+        0.4494909,
+        0.31397298,
+        0.30366126,
+        0.37937117,
+        0.32966077,
+        0.28926516
+      ],
+      "supported_hit_at_1": true,
+      "supported_hit_at_3": true,
+      "supported_hit_at_5": true,
+      "timing": {
+        "embedding_ms": 7,
+        "hybrid_lexical_ms": 78,
+        "hybrid_ms": 144,
+        "hybrid_total_ms": 144,
+        "hybrid_vector_ms": 55,
+        "lexical_index_ms": 0,
+        "lexical_ms": 78,
+        "lexical_search_ms": 77,
+        "post_ranking_ms": 10,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 144
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_health_cover_014",
+      "latency_ms": 137,
+      "question": "Which medical insurance plans can employees choose from?",
+      "returned_adjusted_scores": [
+        1.01,
+        1.002815,
+        0.988939,
+        0.93976,
+        0.920826,
+        0.828321,
+        0.824023,
+        0.745569
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.992815,
+        0.978939,
+        0.92976,
+        0.910826,
+        0.818321,
+        0.814023,
+        0.735569
+      ],
+      "returned_page_ranges": [
+        [
+          35,
+          35
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          28,
+          29
+        ],
+        [
+          43,
+          44
+        ],
+        [
+          21,
+          21
+        ],
+        [
+          37,
+          39
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          27,
+          28
+        ]
+      ],
+      "returned_sources": [
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_61r3",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.247349,
+        0.25887695,
+        0.23273975,
+        0.24349114,
+        0.23015186,
+        0.21662615,
+        0.22934246,
+        0.22037399
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 10,
+        "hybrid_lexical_ms": 68,
+        "hybrid_ms": 137,
+        "hybrid_total_ms": 137,
+        "hybrid_vector_ms": 58,
+        "lexical_index_ms": 0,
+        "lexical_ms": 68,
+        "lexical_search_ms": 68,
+        "post_ranking_ms": 10,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 137
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_parental_leave_015",
+      "latency_ms": 138,
+      "question": "How much paid parental leave is available after a child is born?",
+      "returned_adjusted_scores": [
+        1.01,
+        0.665635,
+        0.655635,
+        0.65506,
+        0.65506,
+        0.644821,
+        0.634902,
+        0.634902
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.655635,
+        0.655635,
+        0.64506,
+        0.64506,
+        0.634821,
+        0.624902,
+        0.624902
+      ],
+      "returned_page_ranges": [
+        [
+          48,
+          49
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          26,
+          28
+        ],
+        [
+          24,
+          25
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          37,
+          39
+        ],
+        [
+          33,
+          34
+        ]
+      ],
+      "returned_sources": [
+        "pub_nist_sp_800_46r2",
+        "pub_cisa_stopransomware_guide",
+        "int_internal_software_request_process",
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_stopransomware_guide",
+        "pub_cisa_stopransomware_guide",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.110171214,
+        null,
+        0.13560659,
+        0.13449034,
+        null,
+        null,
+        0.12364416,
+        null
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 7,
+        "hybrid_lexical_ms": 71,
+        "hybrid_ms": 138,
+        "hybrid_total_ms": 138,
+        "hybrid_vector_ms": 55,
+        "lexical_index_ms": 0,
+        "lexical_ms": 71,
+        "lexical_search_ms": 71,
+        "post_ranking_ms": 9,
+        "qdrant_search_ms": 8,
+        "rrf_fusion_ms": 0,
+        "total_ms": 138
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_bonus_approval_016",
+      "latency_ms": 120,
+      "question": "What is the approval process for annual employee bonuses?",
+      "returned_adjusted_scores": [
+        1.08,
+        1.048498,
+        1.019351,
+        1.019351,
+        1.013964,
+        0.99126,
+        0.968725,
+        0.904242
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.968498,
+        0.939351,
+        0.939351,
+        0.933964,
+        0.91126,
+        0.888725,
+        0.924242
+      ],
+      "returned_page_ranges": [
+        [
+          4,
+          6
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_software_request_process",
+        "int_internal_access_request_process",
+        "int_internal_software_request_process",
+        "int_internal_access_request_process",
+        "int_internal_software_request_process",
+        "int_internal_access_request_process",
+        "int_internal_it_service_catalog",
+        "pub_new_hampshire_non_standard_software_request_procedure"
+      ],
+      "returned_vector_scores": [
+        0.3924666,
+        0.34951866,
+        0.3781677,
+        0.32870376,
+        0.37856895,
+        0.30054218,
+        0.23536152,
+        0.33218327
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 8,
+        "hybrid_lexical_ms": 63,
+        "hybrid_ms": 120,
+        "hybrid_total_ms": 120,
+        "hybrid_vector_ms": 49,
+        "lexical_index_ms": 0,
+        "lexical_ms": 63,
+        "lexical_search_ms": 62,
+        "post_ranking_ms": 6,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 120
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_equity_017",
+      "latency_ms": 123,
+      "question": "When do new hires receive stock options and how do they vest?",
+      "returned_adjusted_scores": [
+        1.0,
+        0.984717,
+        0.912485,
+        0.911567,
+        0.909583,
+        0.770096,
+        0.538403,
+        0.52988
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.984717,
+        0.912485,
+        0.901567,
+        0.909583,
+        0.760096,
+        0.528403,
+        0.51988
+      ],
+      "returned_page_ranges": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          32,
+          33
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          37,
+          39
+        ],
+        [
+          80,
+          81
+        ],
+        [
+          23,
+          24
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_it_service_catalog",
+        "int_internal_it_service_catalog",
+        "int_internal_it_service_catalog",
+        "pub_nist_sp_800_46r2",
+        "int_internal_access_request_process",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_63b4",
+        "pub_cisa_stopransomware_guide"
+      ],
+      "returned_vector_scores": [
+        0.20013955,
+        0.2022821,
+        0.18207687,
+        0.17905101,
+        0.19581223,
+        0.17000136,
+        null,
+        null
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 11,
+        "hybrid_lexical_ms": 58,
+        "hybrid_ms": 123,
+        "hybrid_total_ms": 123,
+        "hybrid_vector_ms": 55,
+        "lexical_index_ms": 0,
+        "lexical_ms": 58,
+        "lexical_search_ms": 58,
+        "post_ranking_ms": 9,
+        "qdrant_search_ms": 8,
+        "rrf_fusion_ms": 0,
+        "total_ms": 123
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_dress_code_018",
+      "latency_ms": 191,
+      "question": "Is business-casual clothing required when meeting clients?",
+      "returned_adjusted_scores": [
+        1.0,
+        0.952902,
+        0.928903,
+        0.899838,
+        0.891864,
+        0.879332,
+        0.803876,
+        0.798491
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.942902,
+        0.918903,
+        0.899838,
+        0.881864,
+        0.879332,
+        0.803876,
+        0.788491
+      ],
+      "returned_page_ranges": [
+        [
+          2,
+          4
+        ],
+        [
+          40,
+          41
+        ],
+        [
+          29,
+          30
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          30,
+          31
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          10,
+          11
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_it_service_catalog",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "int_internal_it_service_catalog",
+        "pub_nist_sp_800_46r2",
+        "int_internal_access_request_process",
+        "int_internal_software_request_process",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.26028642,
+        0.24937654,
+        0.26023808,
+        0.25315145,
+        0.2610858,
+        0.23425052,
+        0.2281883,
+        0.22841561
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 9,
+        "hybrid_lexical_ms": 69,
+        "hybrid_ms": 191,
+        "hybrid_total_ms": 191,
+        "hybrid_vector_ms": 112,
+        "lexical_index_ms": 0,
+        "lexical_ms": 69,
+        "lexical_search_ms": 69,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 191
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_gym_access_019",
+      "latency_ms": 129,
+      "question": "How do I request access to the company gym?",
+      "returned_adjusted_scores": [
+        1.135,
+        1.084028,
+        1.064119,
+        1.05333,
+        1.050631,
+        1.005957,
+        1.000755,
+        0.889335
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.949028,
+        0.984119,
+        0.91833,
+        0.970631,
+        0.925957,
+        0.920755,
+        0.879335
+      ],
+      "returned_page_ranges": [
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          2,
+          4
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "int_internal_software_request_process",
+        "int_internal_access_request_process",
+        "int_internal_software_request_process",
+        "int_internal_it_service_catalog",
+        "int_internal_software_request_process",
+        "pub_trinity_user_access_management_policy"
+      ],
+      "returned_vector_scores": [
+        0.45401376,
+        0.43033952,
+        0.36255512,
+        0.34588462,
+        0.34822083,
+        0.3184883,
+        0.31026298,
+        0.39151466
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 7,
+        "hybrid_lexical_ms": 66,
+        "hybrid_ms": 129,
+        "hybrid_total_ms": 129,
+        "hybrid_vector_ms": 53,
+        "lexical_index_ms": 0,
+        "lexical_ms": 66,
+        "lexical_search_ms": 66,
+        "post_ranking_ms": 7,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 129
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_relocation_020",
+      "latency_ms": 132,
+      "question": "Does the employer pay a relocation package for international hires?",
+      "returned_adjusted_scores": [
+        1.01,
+        0.669607,
+        0.658968,
+        0.658968,
+        0.648667,
+        0.648667,
+        0.638688,
+        0.629016
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.659607,
+        0.648968,
+        0.648968,
+        0.638667,
+        0.638667,
+        0.628688,
+        0.619016
+      ],
+      "returned_page_ranges": [
+        [
+          18,
+          18
+        ],
+        [
+          93,
+          94
+        ],
+        [
+          42,
+          43
+        ],
+        [
+          95,
+          96
+        ],
+        [
+          40,
+          41
+        ],
+        [
+          94,
+          95
+        ],
+        [
+          31,
+          32
+        ],
+        [
+          43,
+          43
+        ]
+      ],
+      "returned_sources": [
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_63b4",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.19108647,
+        null,
+        0.23240693,
+        null,
+        0.2244469,
+        null,
+        null,
+        0.22402859
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 6,
+        "hybrid_lexical_ms": 67,
+        "hybrid_ms": 132,
+        "hybrid_total_ms": 132,
+        "hybrid_vector_ms": 54,
+        "lexical_index_ms": 0,
+        "lexical_ms": 67,
+        "lexical_search_ms": 66,
+        "post_ranking_ms": 10,
+        "qdrant_search_ms": 6,
+        "rrf_fusion_ms": 0,
+        "total_ms": 132
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_room_booking_021",
+      "latency_ms": 127,
+      "question": "Which application should I use to reserve a meeting room?",
+      "returned_adjusted_scores": [
+        1.01,
+        0.975179,
+        0.967022,
+        0.945435,
+        0.941578,
+        0.931368,
+        0.916865,
+        0.84343
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.965179,
+        0.957022,
+        0.935435,
+        0.941578,
+        0.921368,
+        0.996865,
+        0.83343
+      ],
+      "returned_page_ranges": [
+        [
+          20,
+          21
+        ],
+        [
+          18,
+          18
+        ],
+        [
+          17,
+          18
+        ],
+        [
+          19,
+          20
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          28,
+          29
+        ],
+        [
+          4,
+          7
+        ],
+        [
+          29,
+          30
+        ]
+      ],
+      "returned_sources": [
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "int_internal_it_service_catalog",
+        "pub_nist_sp_800_46r2",
+        "pub_boku_it_onboarding_checklist",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.26064527,
+        0.28173614,
+        0.25771233,
+        0.27607343,
+        0.2425191,
+        0.2423049,
+        0.24684122,
+        0.24126321
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 11,
+        "hybrid_lexical_ms": 59,
+        "hybrid_ms": 127,
+        "hybrid_total_ms": 127,
+        "hybrid_vector_ms": 59,
+        "lexical_index_ms": 0,
+        "lexical_ms": 59,
+        "lexical_search_ms": 59,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 6,
+        "rrf_fusion_ms": 0,
+        "total_ms": 127
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_client_expense_022",
+      "latency_ms": 119,
+      "question": "What expenses are allowed when entertaining a client?",
+      "returned_adjusted_scores": [
+        1.01,
+        1.009763,
+        1.004972,
+        0.973155,
+        0.909166,
+        0.900367,
+        0.899123,
+        0.894513
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.999763,
+        0.994972,
+        0.963155,
+        0.899166,
+        0.890367,
+        0.889123,
+        0.884513
+      ],
+      "returned_page_ranges": [
+        [
+          41,
+          42
+        ],
+        [
+          40,
+          41
+        ],
+        [
+          40,
+          41
+        ],
+        [
+          31,
+          32
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          29,
+          30
+        ],
+        [
+          30,
+          31
+        ],
+        [
+          31,
+          32
+        ]
+      ],
+      "returned_sources": [
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.26836807,
+        0.27046043,
+        0.2614622,
+        0.2789742,
+        0.27245843,
+        0.2502233,
+        0.263122,
+        0.25474244
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 7,
+        "hybrid_lexical_ms": 61,
+        "hybrid_ms": 119,
+        "hybrid_total_ms": 119,
+        "hybrid_vector_ms": 50,
+        "lexical_index_ms": 0,
+        "lexical_ms": 61,
+        "lexical_search_ms": 60,
+        "post_ranking_ms": 7,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 119
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_home_furniture_023",
+      "latency_ms": 128,
+      "question": "Can remote workers claim reimbursement for a desk and office chair?",
+      "returned_adjusted_scores": [
+        1.01,
+        0.9954,
+        0.975602,
+        0.849273,
+        0.563248,
+        0.554325,
+        0.553248,
+        0.545685
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.9854,
+        0.965602,
+        0.839273,
+        0.553248,
+        0.544325,
+        0.553248,
+        0.535685
+      ],
+      "returned_page_ranges": [
+        [
+          18,
+          19
+        ],
+        [
+          43,
+          43
+        ],
+        [
+          42,
+          43
+        ],
+        [
+          49,
+          50
+        ],
+        [
+          46,
+          47
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          39,
+          40
+        ]
+      ],
+      "returned_sources": [
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "pub_nist_sp_800_46r2",
+        "int_internal_it_service_catalog",
+        "pub_nist_sp_800_46r2"
+      ],
+      "returned_vector_scores": [
+        0.36077774,
+        0.3594549,
+        0.3406968,
+        0.339415,
+        0.3786333,
+        0.37550557,
+        null,
+        0.37188834
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 6,
+        "hybrid_lexical_ms": 67,
+        "hybrid_ms": 127,
+        "hybrid_total_ms": 127,
+        "hybrid_vector_ms": 50,
+        "lexical_index_ms": 0,
+        "lexical_ms": 67,
+        "lexical_search_ms": 66,
+        "post_ranking_ms": 10,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 127
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_supplier_onboarding_024",
+      "latency_ms": 137,
+      "question": "What is the onboarding checklist for a new supplier?",
+      "returned_adjusted_scores": [
+        1.0,
+        0.948462,
+        0.903871,
+        0.903753,
+        0.839841,
+        0.838133,
+        0.834072,
+        0.831767
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.938462,
+        0.983871,
+        0.903753,
+        0.919841,
+        0.838133,
+        0.834072,
+        0.831767
+      ],
+      "returned_page_ranges": [
+        [
+          1,
+          3
+        ],
+        [
+          22,
+          23
+        ],
+        [
+          6,
+          9
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          7
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          4,
+          6
+        ]
+      ],
+      "returned_sources": [
+        "pub_boku_it_onboarding_checklist",
+        "pub_nist_sp_800_61r3",
+        "pub_boku_it_onboarding_checklist",
+        "int_internal_it_service_catalog",
+        "pub_boku_it_onboarding_checklist",
+        "pub_new_hampshire_non_standard_software_request_procedure",
+        "pub_new_hampshire_non_standard_software_request_procedure",
+        "int_internal_it_service_catalog"
+      ],
+      "returned_vector_scores": [
+        0.40994728,
+        0.33925813,
+        0.3721421,
+        0.30430728,
+        0.2980131,
+        0.2986365,
+        0.30810282,
+        0.2850784
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 11,
+        "hybrid_lexical_ms": 66,
+        "hybrid_ms": 136,
+        "hybrid_total_ms": 136,
+        "hybrid_vector_ms": 60,
+        "lexical_index_ms": 0,
+        "lexical_ms": 66,
+        "lexical_search_ms": 66,
+        "post_ranking_ms": 9,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 136
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_payroll_access_025",
+      "latency_ms": 130,
+      "question": "Who approves access to confidential payroll reports?",
+      "returned_adjusted_scores": [
+        1.135,
+        1.073684,
+        0.983753,
+        0.956248,
+        0.942656,
+        0.878514,
+        0.860256,
+        0.792566
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.938684,
+        0.903753,
+        0.946248,
+        0.932656,
+        0.848514,
+        0.860256,
+        0.782566
+      ],
+      "returned_page_ranges": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_access_request_process",
+        "int_internal_access_request_process",
+        "int_internal_software_request_process",
+        "pub_lshtm_data_classification_policy",
+        "pub_lshtm_data_classification_policy",
+        "int_internal_access_request_process",
+        "int_internal_software_request_process",
+        "pub_lshtm_data_classification_policy"
+      ],
+      "returned_vector_scores": [
+        0.43308133,
+        0.40209547,
+        0.39040738,
+        0.42033747,
+        0.3901251,
+        0.41417134,
+        0.4088095,
+        0.3440322
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 7,
+        "hybrid_lexical_ms": 66,
+        "hybrid_ms": 130,
+        "hybrid_total_ms": 130,
+        "hybrid_vector_ms": 55,
+        "lexical_index_ms": 0,
+        "lexical_ms": 66,
+        "lexical_search_ms": 66,
+        "post_ranking_ms": 8,
+        "qdrant_search_ms": 8,
+        "rrf_fusion_ms": 0,
+        "total_ms": 130
+      }
+    },
+    {
+      "category": "unsupported_no_answer",
+      "expected_behavior": "refuse",
+      "expected_pages": [],
+      "expected_source_rank": null,
+      "expected_sources": [],
+      "id": "holdout_company_vehicle_service_026",
+      "latency_ms": 128,
+      "question": "Can the Service Desk arrange a replacement company vehicle?",
+      "returned_adjusted_scores": [
+        1.0,
+        0.983998,
+        0.977111,
+        0.939362,
+        0.907492,
+        0.904548,
+        0.903576,
+        0.898948
+      ],
+      "returned_base_scores": [
+        1.0,
+        0.983998,
+        0.977111,
+        0.939362,
+        0.907492,
+        0.904548,
+        0.903576,
+        0.898948
+      ],
+      "returned_page_ranges": [
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "returned_sources": [
+        "int_internal_it_service_catalog",
+        "int_internal_it_service_catalog",
+        "int_internal_security_escalation_matrix",
+        "int_internal_software_request_process",
+        "int_internal_software_request_process",
+        "int_internal_software_request_process",
+        "int_internal_it_service_catalog",
+        "int_internal_security_escalation_matrix"
+      ],
+      "returned_vector_scores": [
+        0.41584966,
+        0.39757472,
+        0.34493947,
+        0.31834215,
+        0.35441548,
+        0.29302162,
+        0.36278325,
+        0.28646976
+      ],
+      "supported_hit_at_1": false,
+      "supported_hit_at_3": false,
+      "supported_hit_at_5": false,
+      "timing": {
+        "embedding_ms": 7,
+        "hybrid_lexical_ms": 66,
+        "hybrid_ms": 128,
+        "hybrid_total_ms": 128,
+        "hybrid_vector_ms": 53,
+        "lexical_index_ms": 0,
+        "lexical_ms": 66,
+        "lexical_search_ms": 66,
+        "post_ranking_ms": 7,
+        "qdrant_search_ms": 7,
+        "rrf_fusion_ms": 0,
+        "total_ms": 128
+      }
+    }
+  ],
+  "retrieval_mode": "hybrid",
+  "schema_version": "2.0"
+}

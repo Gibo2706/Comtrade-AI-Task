@@ -9,6 +9,7 @@ from src.generation.dialogue_state import (
     SECURITY_FIELDS,
     SOFTWARE_FIELDS,
     DialogueState,
+    enforce_dialogue_response_contract,
     next_dialogue_state,
     resolve_dialogue_turn,
 )
@@ -55,7 +56,6 @@ def test_exact_malware_detail_continuation_is_inherited_and_safely_contextualize
     assert changed is True
     assert next_state is not None
     assert next_state.active_task == "draft_security_incident_report"
-    assert next_state.remaining_turns == 1
     assert next_state.revision == 2
     assert next_state.collected_fields["alert_text"] == "Your PC is infected"
 
@@ -107,11 +107,45 @@ def test_generic_approval_is_not_misclassified_as_mfa_confirmation() -> None:
     assert resolution.dialogue_outcome == "clarification_required"
 
 
+def test_security_draft_request_uses_known_context_without_another_clarification() -> None:
+    state = _security_state(
+        active_task="draft_security_incident_report",
+        collected_fields={
+            "suspicious_filename": "scan-and-remove.exe",
+            "file_interaction": "observed_only",
+        },
+    )
+
+    resolution = resolve_dialogue_turn("Draft me a text to put in the ticket.", state)
+
+    assert resolution.follow_up_detected is True
+    assert resolution.follow_up_reason == "best_effort_draft_requested"
+    assert resolution.dialogue_outcome == "grounded_answer"
+    assert resolution.clarification_question is None
+    assert resolution.active_task == "draft_security_incident_report"
+    assert resolution.collected_fields["suspicious_filename"] == "scan-and-remove.exe"
+
+
+def test_third_party_mfa_approval_is_not_persisted_as_user_approval() -> None:
+    state = _security_state(
+        requested_fields=("mfa_approved",),
+        workflow_kind="mfa_incident",
+    )
+
+    resolution = resolve_dialogue_turn(
+        "My manager approved the MFA reset request.",
+        state,
+    )
+
+    assert "mfa_approved" not in resolution.newly_collected_fields
+    assert resolution.dialogue_outcome == "clarification_required"
+
+
 def test_software_request_extracts_name_and_business_justification() -> None:
     state = _software_state()
 
     resolution = resolve_dialogue_turn(
-        "I need Figma for client prototype work.",
+        "Figma for client prototype work.",
         state,
     )
 
@@ -170,8 +204,8 @@ def test_naive_expiry_timestamp_fails_closed_instead_of_raising() -> None:
     assert resolution.state_action == "clear"
 
 
-def test_last_allowed_continuation_closes_state_after_successful_final_result() -> None:
-    state = _security_state(remaining_turns=1)
+def test_workflow_state_is_not_closed_by_a_conversation_depth_counter() -> None:
+    state = _security_state()
     resolution = resolve_dialogue_turn("The filename was invoice-update.exe.", state)
 
     changed, next_state = next_dialogue_state(
@@ -181,7 +215,19 @@ def test_last_allowed_continuation_closes_state_after_successful_final_result() 
     )
 
     assert changed is True
-    assert next_state is None
+    assert next_state is not None
+    assert next_state.revision == 2
+
+
+def test_legacy_remaining_turns_key_is_ignored_during_state_restore() -> None:
+    state = _security_state()
+    legacy_payload = {**state.to_dict(), "remaining_turns": 0}
+
+    restored = DialogueState.from_dict(legacy_payload)
+
+    assert restored == state
+    assert restored is not None
+    assert restored.is_expired() is False
 
 
 def test_company_car_question_is_a_fresh_unsupported_domain_switch() -> None:
@@ -202,6 +248,236 @@ def test_company_car_question_is_a_fresh_unsupported_domain_switch() -> None:
         state,
     )
     assert quoted_resolution.refusal_reason == "unsupported_domain_switch"
+
+
+@pytest.mark.parametrize(
+    ("question", "expected_workflow"),
+    [
+        ("I received an unexpected MFA prompt.", "mfa_incident"),
+        ("I've clicked on malware.", "suspected_malware"),
+    ],
+)
+def test_same_intent_security_workflow_switch_uses_fresh_workflow(
+    question: str,
+    expected_workflow: str,
+) -> None:
+    state = _security_state(workflow_kind="lost_device")
+
+    resolution = resolve_dialogue_turn(question, state)
+
+    assert resolution.domain_switch_detected is True
+    assert resolution.follow_up_detected is False
+    assert resolution.follow_up_reason == "supported_domain_switch"
+    assert resolution.active_task == "collect_security_incident_details"
+    assert resolution.workflow_kind == expected_workflow
+    assert resolution.state_action == "clear"
+    assert resolution.expected_state_revision == state.revision
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What is malware?",
+        "Explain ransomware.",
+        "What is an unexpected MFA prompt?",
+        "How does an access request approval work?",
+        "Who can get access?",
+        "Can you explain requesting software?",
+        "My training course explains malware.",
+        "I want to understand malware.",
+        "I need a definition of ransomware.",
+        "I need access management guidance.",
+        "I need to know who approves access requests.",
+        "I need to understand software licensing.",
+        "I received malware awareness training.",
+        "I need access policy details.",
+        "I want access process documentation.",
+        "I require access approval rules.",
+        "I need software policy details.",
+        "I want software request documentation.",
+        "I encountered malware in a cybersecurity course.",
+    ],
+)
+def test_informational_questions_do_not_open_bounded_workflows(question: str) -> None:
+    resolution = resolve_dialogue_turn(question, None)
+    changed, state = next_dialogue_state(
+        None,
+        resolution,
+        _successful_result("security_incident", "Grounded information. [1]"),
+    )
+
+    assert resolution.active_task is None
+    assert resolution.workflow_kind is None
+    assert resolution.follow_up_reason is None
+    assert changed is False
+    assert state is None
+
+
+@pytest.mark.parametrize(
+    ("question", "expected_workflow"),
+    [
+        ("I lost my laptop and need guidance.", "lost_device"),
+        ("I think someone stole my laptop; I lost it now.", "lost_device"),
+        ("I clicked on malware and need guidance.", "suspected_malware"),
+        (
+            "I received an unexpected MFA prompt and need information on what to do.",
+            "mfa_incident",
+        ),
+    ],
+)
+def test_genuine_incident_starters_win_over_guidance_wording(
+    question: str,
+    expected_workflow: str,
+) -> None:
+    resolution = resolve_dialogue_turn(question, None)
+
+    assert resolution.active_task == "collect_security_incident_details"
+    assert resolution.workflow_kind == expected_workflow
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "The filename was unexpected-mfa.exe.",
+        'The alert said "unexpected MFA".',
+    ],
+)
+def test_masked_user_evidence_cannot_switch_security_workflow(question: str) -> None:
+    state = _security_state(workflow_kind="suspected_malware")
+
+    fresh_resolution = resolve_dialogue_turn(question, None)
+    resolution = resolve_dialogue_turn(question, state)
+
+    assert fresh_resolution.active_task is None
+    assert fresh_resolution.workflow_kind is None
+    assert resolution.domain_switch_detected is False
+    assert resolution.workflow_kind == "suspected_malware"
+    assert resolution.state_action == "advance"
+
+
+def test_file_interaction_is_not_inferred_across_different_objects() -> None:
+    state = _security_state(workflow_kind="suspected_malware")
+
+    resolution = resolve_dialogue_turn(
+        "I clicked the popup and saw scan-and-remove.exe.",
+        state,
+    )
+
+    assert resolution.newly_collected_fields == {
+        "suspicious_filename": "scan-and-remove.exe"
+    }
+    assert "file_interaction" not in resolution.collected_fields
+
+
+def test_file_interaction_requires_a_known_or_explicitly_named_file() -> None:
+    state = _security_state(
+        workflow_kind="suspected_malware",
+        collected_fields={"suspicious_filename": "scan-and-remove.exe"},
+    )
+
+    resolution = resolve_dialogue_turn("I ran it.", state)
+
+    assert resolution.newly_collected_fields == {"file_interaction": "executed"}
+
+
+def test_filename_contract_removes_attached_marker_without_dropping_grounded_text() -> None:
+    answer = (
+        "Reported by user: clicked a file named scan-and-remove.exe.[2] "
+        "Follow the approved containment procedure. [1]"
+    )
+
+    contracted = enforce_dialogue_response_contract(
+        answer,
+        {
+            "active_task": "draft_security_incident_report",
+            "collected_fields": {
+                "suspicious_filename": "scan-and-remove.exe",
+            },
+            "newly_collected_fields": {
+                "suspicious_filename": "scan-and-remove.exe",
+            },
+        },
+    )
+
+    assert "[2]" not in contracted
+    assert (
+        'Reported by user: observed a file or attachment named "scan-and-remove.exe".'
+        in contracted
+    )
+    assert "Follow the approved containment procedure. [1]" in contracted
+
+
+def test_prior_confirmed_filename_interaction_survives_later_detail_turn() -> None:
+    answer = "Reported by user: clicked scan-and-remove.exe. [1]"
+
+    contracted = enforce_dialogue_response_contract(
+        answer,
+        {
+            "active_task": "draft_security_incident_report",
+            "collected_fields": {
+                "suspicious_filename": "scan-and-remove.exe",
+                "file_interaction": "clicked",
+                "occurrence_time": "today",
+            },
+            "newly_collected_fields": {"occurrence_time": "today"},
+        },
+    )
+
+    assert contracted == answer
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "I clicked that popup.",
+        "I clicked this link.",
+        "I clicked that other attachment.",
+    ],
+)
+def test_known_filename_does_not_capture_a_different_interaction_object(
+    question: str,
+) -> None:
+    state = _security_state(
+        workflow_kind="suspected_malware",
+        collected_fields={"suspicious_filename": "scan-and-remove.exe"},
+    )
+
+    resolution = resolve_dialogue_turn(question, state)
+
+    assert "file_interaction" not in resolution.newly_collected_fields
+
+
+def test_complete_access_starter_extracts_only_the_resource_name() -> None:
+    resolution = resolve_dialogue_turn(
+        "I need access to Production logs, read-only, for incident support.",
+        None,
+    )
+
+    assert resolution.collected_fields == {
+        "system": "Production logs",
+        "access_level": "read-only",
+        "business_justification": "incident support",
+    }
+
+
+def test_requested_credentials_detail_does_not_replace_malware_workflow() -> None:
+    state = _security_state(
+        workflow_kind="suspected_malware",
+        collected_fields={
+            "suspicious_filename": "scan-and-remove.exe",
+            "file_interaction": "clicked",
+        },
+    )
+
+    resolution = resolve_dialogue_turn("I entered credentials.", state)
+
+    assert resolution.domain_switch_detected is False
+    assert resolution.workflow_kind == "suspected_malware"
+    assert resolution.state_action == "advance"
+    assert resolution.newly_collected_fields == {"credentials_entered": True}
+    assert resolution.collected_fields["suspicious_filename"] == (
+        "scan-and-remove.exe"
+    )
 
 
 def test_instruction_like_filename_remains_untrusted_data() -> None:
@@ -318,43 +594,103 @@ def test_resolution_preserves_the_original_user_text() -> None:
     assert resolution.raw_question == question
 
 
-def test_initial_state_opens_only_after_final_answer_explicitly_requests_details() -> None:
-    resolution = resolve_dialogue_turn("I've clicked on malware.", None)
+@pytest.mark.parametrize(
+    (
+        "question",
+        "query_type",
+        "active_task",
+        "workflow_kind",
+        "requested_fields",
+        "dialogue_outcome",
+    ),
+    [
+        (
+            "I've clicked on malware.",
+            "security_incident",
+            "collect_security_incident_details",
+            "suspected_malware",
+            SECURITY_FIELDS,
+            "grounded_answer",
+        ),
+        (
+            "I lost my laptop.",
+            "security_incident",
+            "collect_security_incident_details",
+            "lost_device",
+            SECURITY_FIELDS,
+            "grounded_answer",
+        ),
+        (
+            "I received an unexpected MFA prompt.",
+            "security_incident",
+            "collect_security_incident_details",
+            "mfa_incident",
+            SECURITY_FIELDS,
+            "grounded_answer",
+        ),
+        (
+            "I need to request new software.",
+            "software_request",
+            "collect_software_request_details",
+            "software_request",
+            SOFTWARE_FIELDS,
+            "grounded_answer",
+        ),
+        (
+            "I need additional access.",
+            "access_request",
+            "collect_access_request_details",
+            "access_request",
+            ACCESS_FIELDS,
+            "clarification_required",
+        ),
+    ],
+)
+def test_supported_fresh_turn_opens_bounded_state_without_answer_text_cues(
+    question: str,
+    query_type: str,
+    active_task: str,
+    workflow_kind: str,
+    requested_fields: tuple[str, ...],
+    dialogue_outcome: str,
+) -> None:
+    resolution = resolve_dialogue_turn(question, None)
 
     incomplete_changed, incomplete_state = next_dialogue_state(
         None,
         resolution,
         {"answer": "", "guardrails": {}},
     )
-    generic_changed, generic_state = next_dialogue_state(
-        None,
-        resolution,
-        _successful_result(
-            "security_incident",
-            "Follow the approved security procedure. [1]",
-        ),
-    )
     opened_changed, opened_state = next_dialogue_state(
         None,
         resolution,
-        _successful_result(
-            "security_incident",
-            (
-                "Tell me the alert, filename and time, and whether you entered "
-                "credentials or approved MFA. [1]"
-            ),
-        ),
+        _successful_result(query_type, "Follow the approved internal procedure. [1]"),
     )
 
+    assert resolution.follow_up_detected is False
+    assert resolution.follow_up_reason == "supported_workflow_started"
+    assert resolution.active_task == active_task
+    assert resolution.workflow_kind == workflow_kind
+    assert resolution.requested_fields == requested_fields
+    assert resolution.collected_fields == {}
+    assert resolution.missing_fields == requested_fields
+    assert resolution.dialogue_outcome == dialogue_outcome
     assert incomplete_changed is False
     assert incomplete_state is None
-    assert generic_changed is False
-    assert generic_state is None
     assert opened_changed is True
     assert opened_state is not None
-    assert opened_state.active_task == "collect_security_incident_details"
-    assert opened_state.workflow_kind == "suspected_malware"
-    assert opened_state.remaining_turns == 2
+    assert opened_state.active_intent == query_type
+    assert opened_state.active_task == active_task
+    assert opened_state.workflow_kind == workflow_kind
+    assert opened_state.requested_fields == requested_fields
+    assert opened_state.collected_fields == {}
+    assert opened_state.revision == 1
+
+    if workflow_kind == "access_request":
+        assert resolution.clarification_question == (
+            "Please provide the system or resource, the requested access level, "
+            "and the business justification."
+        )
 
 
 def test_state_round_trip_is_fail_closed_for_control_metadata() -> None:
@@ -376,20 +712,19 @@ def test_state_round_trip_is_fail_closed_for_control_metadata() -> None:
 
 def _security_state(
     *,
+    active_task: str = "collect_security_incident_details",
     requested_fields: tuple[str, ...] = SECURITY_FIELDS,
     collected_fields: dict[str, str | bool] | None = None,
     workflow_kind: str = "security_incident",
-    remaining_turns: int = 2,
     expires_at: str = FUTURE_EXPIRY,
 ) -> DialogueState:
     return DialogueState(
         active_intent="security_incident",
-        active_task="collect_security_incident_details",
+        active_task=active_task,  # type: ignore[arg-type]
         requested_fields=requested_fields,
         collected_fields=dict(collected_fields or {}),
         workflow_kind=workflow_kind,
         last_assistant_action="requested_security_incident_details",
-        remaining_turns=remaining_turns,
         state_created_at="2026-07-11T10:00:00Z",
         state_expires_at=expires_at,
         revision=1,

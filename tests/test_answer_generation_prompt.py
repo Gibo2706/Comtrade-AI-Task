@@ -8,7 +8,8 @@ def test_rag_prompt_includes_context_and_grounding_instruction() -> None:
     messages = build_messages("What should I do?", "[1]\nText:\nUse the help desk.")
     joined = "\n".join(message["content"] for message in messages)
 
-    assert "Use only the provided context." in joined
+    assert "Use only the provided context for a grounded_answer." in joined
+    assert "RESPONSE_MODE: conversational" in joined
     assert 'Do not start with labels like "Short answer:"' in joined
     assert "[1]\nText:\nUse the help desk." in joined
     assert "What should I do?" in joined
@@ -43,7 +44,7 @@ class FakeProvider:
     ) -> LLMResponse:
         assert messages
         assert temperature == 0.1
-        assert max_tokens == 900
+        assert max_tokens == 700
         return LLMResponse(
             content="Report it to the service desk. [1]",
             model="fake-model",

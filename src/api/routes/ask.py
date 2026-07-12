@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from src.api.dependencies import (
@@ -16,11 +17,12 @@ from src.api.dependencies import (
     get_repository,
 )
 from src.api.schemas import AskRequest, AskResponse
-from src.config import get_env_bool, get_env_int
+from src.config import get_env_bool
 from src.generation.conversation_memory import (
     build_conversation_context,
     expand_follow_up_query,
 )
+from src.generation.conversation_compaction import compact_conversation_in_background
 from src.generation.dialogue_state import (
     DialogueResolution,
     DialogueState,
@@ -36,11 +38,13 @@ from src.storage.repositories import AppRepository
 
 
 router = APIRouter()
+_STREAM_END = object()
 
 
 @router.post("/ask", response_model=AskResponse, response_model_exclude_none=True)
 async def ask(
     request: AskRequest,
+    background_tasks: BackgroundTasks,
     repository: AppRepository = Depends(get_repository),
     answer_generator: AnswerGenerator = Depends(get_answer_generator),
 ) -> AskResponse:
@@ -60,6 +64,11 @@ async def ask(
             request.question,
             result,
         )
+        _schedule_conversation_compaction(
+            background_tasks,
+            repository,
+            conversation_id,
+        )
     except Exception as exc:
         _store_error_result_safely(repository, request.question, exc)
         raise HTTPException(status_code=500, detail="Answer generation failed.") from exc
@@ -75,6 +84,7 @@ async def ask(
 @router.post("/ask/stream")
 async def ask_stream(
     request: AskRequest,
+    background_tasks: BackgroundTasks,
     repository: AppRepository = Depends(get_repository),
     answer_stream_generator: AnswerStreamGenerator = Depends(get_answer_stream_generator),
 ) -> StreamingResponse:
@@ -91,9 +101,11 @@ async def ask_stream(
             conversation_id,
             repository,
             answer_stream_generator,
+            background_tasks,
         ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache"},
+        background=background_tasks,
     )
 
 
@@ -111,13 +123,17 @@ def prepare_request_with_conversation_context(
     conversation = repository.get_conversation(request.conversation_id)
     if conversation is None:
         raise ValueError("Unknown conversation_id; create a conversation before using it")
-    recent_messages = repository.list_recent_conversation_messages(
+    summary = repository.get_conversation_summary(conversation.id)
+    summarized_message_count = (
+        summary.summarized_message_count if summary is not None else 0
+    )
+    unsummarized_messages = repository.list_conversation_messages_after_count(
         conversation.id,
-        limit=get_env_int("CONVERSATION_MEMORY_MAX_TURNS", 6) * 2,
+        message_count=summarized_message_count,
     )
     conversation_context = build_conversation_context(
-        recent_messages,
-        max_turns=get_env_int("CONVERSATION_MEMORY_MAX_TURNS", 6),
+        unsummarized_messages,
+        summary_text=summary.summary_text if summary is not None else None,
     )
     state_record = repository.get_conversation_dialogue_state(conversation.id)
     dialogue_state = (
@@ -128,7 +144,10 @@ def prepare_request_with_conversation_context(
     dialogue_resolution = resolve_dialogue_turn(request.question, dialogue_state)
     retrieval_query = dialogue_resolution.contextual_retrieval_query
     if dialogue_state is None:
-        retrieval_query = expand_follow_up_query(request.question, recent_messages)
+        retrieval_query = expand_follow_up_query(
+            request.question,
+            unsummarized_messages,
+        )
     generation_request = request.model_copy()
     generation_request._conversation_context = list(conversation_context)
     generation_request._retrieval_query = retrieval_query
@@ -312,11 +331,13 @@ async def _stream_answer_events(
     conversation_id: str | None,
     repository: AppRepository,
     answer_stream_generator: AnswerStreamGenerator,
+    background_tasks: BackgroundTasks | None = None,
 ) -> AsyncIterator[str]:
     yield format_sse("status", {"stage": "received", "message": "Question received"})
 
     try:
-        for stream_event in answer_stream_generator(generation_request):
+        stream_events = answer_stream_generator(generation_request)
+        async for stream_event in _iterate_stream_events(iter(stream_events)):
             if stream_event.event == "answer_final" and stream_event.result is not None:
                 record = store_completed_answer(
                     repository,
@@ -324,6 +345,11 @@ async def _stream_answer_events(
                     conversation_id,
                     request.question,
                     stream_event.result,
+                )
+                _schedule_conversation_compaction(
+                    background_tasks,
+                    repository,
+                    conversation_id,
                 )
                 final_citations = list(stream_event.result.get("citations", []))
                 final_used_citation_ids = list(stream_event.result.get("used_citation_ids", []))
@@ -372,6 +398,39 @@ async def _stream_answer_events(
             },
         )
         return
+
+
+def _schedule_conversation_compaction(
+    background_tasks: BackgroundTasks | None,
+    repository: AppRepository,
+    conversation_id: str | None,
+) -> None:
+    if background_tasks is None or conversation_id is None:
+        return
+    background_tasks.add_task(
+        compact_conversation_in_background,
+        repository,
+        conversation_id,
+    )
+
+
+async def _iterate_stream_events(iterator: Iterator[Any]) -> AsyncIterator[Any]:
+    while True:
+        stream_event = _next_stream_event(iterator)
+        if stream_event is _STREAM_END:
+            return
+        # The provider exposes a synchronous token iterator. Yield control after
+        # each token so Starlette can flush the SSE frame before requesting the
+        # next one, while avoiding thread-pool adapters that can buffer or hang.
+        await asyncio.sleep(0)
+        yield stream_event
+
+
+def _next_stream_event(iterator: Iterator[Any]) -> Any:
+    try:
+        return next(iterator)
+    except StopIteration:
+        return _STREAM_END
 
 
 def format_sse(event_name: str, data: dict[str, Any]) -> str:

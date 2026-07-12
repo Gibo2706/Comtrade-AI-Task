@@ -8,7 +8,9 @@ def test_ensure_state_sets_defaults(monkeypatch) -> None:
     state.ensure_state(session)
 
     assert session["api_base_url"] == "http://localhost:8000"
-    assert session["messages"] == []
+    assert session["messages"][0]["role"] == "assistant"
+    assert session["messages"][0]["content"] == state.WELCOME_MESSAGE
+    assert session["messages"][0]["is_intro"] is True
     assert session["conversation_id"] is None
     assert session["retrieval_mode"] == "hybrid"
     assert session["max_chunks"] == 3
@@ -37,14 +39,20 @@ def test_append_messages_and_clear_chat() -> None:
         timing={"total_ms": 10},
     )
 
-    assert [message["role"] for message in session["messages"]] == ["user", "assistant"]
+    assert [message["role"] for message in session["messages"]] == [
+        "assistant",
+        "user",
+        "assistant",
+    ]
     assert session["latest_ask_run_id"] == "ask-1"
-    assert session["messages"][1]["feedback_submitted"] is False
+    assert session["messages"][2]["feedback_submitted"] is False
 
+    session["conversation_id"] = "conv-1"
     state.clear_chat(session)
 
-    assert session["messages"] == []
+    assert session["messages"][0]["content"] == state.WELCOME_MESSAGE
     assert session["latest_ask_run_id"] is None
+    assert session["conversation_id"] is None
 
 
 def test_new_conversation_clears_chat_and_conversation_id() -> None:
@@ -55,8 +63,60 @@ def test_new_conversation_clears_chat_and_conversation_id() -> None:
 
     state.start_new_conversation(session)
 
-    assert session["messages"] == []
+    assert session["messages"][0]["content"] == state.WELCOME_MESSAGE
     assert session["conversation_id"] is None
+
+
+def test_load_conversation_hydrates_complete_assistant_metadata() -> None:
+    session = {}
+    state.ensure_state(session)
+    session["submitted_feedback"].add("ask-1")
+
+    state.load_conversation(
+        session,
+        "conv-1",
+        [
+            {"role": "system", "content": "Hidden compacted summary"},
+            {"role": "user", "content": "What should I do?"},
+            {
+                "role": "assistant",
+                "content": "Follow the process. [1]",
+                "ask_run_id": "ask-1",
+                "citations": [{"citation_id": 1, "doc_id": "doc-1"}],
+                "timing": {"total_ms": 400},
+            },
+        ],
+    )
+
+    assert session["conversation_id"] == "conv-1"
+    assert [message["role"] for message in session["messages"]] == [
+        "user",
+        "assistant",
+    ]
+    assistant = session["messages"][1]
+    assert assistant["ask_run_id"] == "ask-1"
+    assert assistant["citations"] == [{"citation_id": 1, "doc_id": "doc-1"}]
+    assert assistant["timing"] == {"total_ms": 400}
+    assert assistant["feedback_submitted"] is True
+    assert session["latest_ask_run_id"] == "ask-1"
+
+
+def test_load_empty_conversation_shows_intro() -> None:
+    session = {}
+    state.ensure_state(session)
+
+    state.load_conversation(session, "conv-empty", [])
+
+    assert session["conversation_id"] == "conv-empty"
+    assert session["messages"][0]["content"] == state.WELCOME_MESSAGE
+
+
+def test_conversation_title_is_compact_and_bounded() -> None:
+    title = state.conversation_title("  How   can I request " + "new software " * 8)
+
+    assert "  " not in title
+    assert len(title) == state.CONVERSATION_TITLE_MAX_LENGTH
+    assert title.endswith("…")
 
 
 def test_feedback_submitted_tracking() -> None:
@@ -67,7 +127,7 @@ def test_feedback_submitted_tracking() -> None:
     state.append_assistant_message(session, "Answer", ask_run_id="ask-1")
     state.mark_feedback_submitted(session, "ask-1")
     assert state.feedback_was_submitted(session, "ask-1") is True
-    assert session["messages"][0]["feedback_submitted"] is True
+    assert session["messages"][-1]["feedback_submitted"] is True
 
 
 def test_stream_events_update_current_assistant_message() -> None:

@@ -65,8 +65,15 @@ def run_hybrid_search_with_diagnostics(
         raise ValueError("rrf_k must be positive")
 
     timer = StageTimer()
-    with timer.stage("hybrid_vector_ms"):
-        vector_run = vector_search_fn(query, vector_top_k, filters, vector_top_k, False)
+    vector_error: Exception | None = None
+    try:
+        with timer.stage("hybrid_vector_ms"):
+            vector_run = vector_search_fn(query, vector_top_k, filters, vector_top_k, False)
+    except Exception as exc:
+        if not enable_lexical or not get_env_bool("HYBRID_DEGRADE_TO_LEXICAL", True):
+            raise
+        vector_error = exc
+        vector_run = SemanticSearchRun(results=[])
 
     lexical_run = SemanticSearchRun(results=[])
     if enable_lexical:
@@ -102,6 +109,10 @@ def run_hybrid_search_with_diagnostics(
                 "lexical_candidate_count": len(lexical_run.results),
                 "rrf_k": rrf_k,
                 "hybrid_enable_lexical": enable_lexical,
+                "vector_degraded_to_lexical": vector_error is not None,
+                "vector_error_type": (
+                    vector_error.__class__.__name__ if vector_error is not None else None
+                ),
             },
         ),
     )

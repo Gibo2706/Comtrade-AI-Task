@@ -71,6 +71,9 @@ def initialize_schema(connection: sqlite3.Connection) -> None:
             updated_at TEXT NOT NULL
         );
 
+        CREATE INDEX IF NOT EXISTS idx_conversations_updated_at
+            ON conversations (updated_at DESC);
+
         CREATE TABLE IF NOT EXISTS conversation_dialogue_states (
             conversation_id TEXT PRIMARY KEY,
             state_json TEXT NOT NULL,
@@ -94,5 +97,16 @@ def initialize_schema(connection: sqlite3.Connection) -> None:
 
         CREATE INDEX IF NOT EXISTS idx_conversation_messages_conversation_created
             ON conversation_messages (conversation_id, created_at);
+
+        CREATE TABLE IF NOT EXISTS conversation_summaries (
+            conversation_id TEXT PRIMARY KEY,
+            summary_text TEXT NOT NULL,
+            summarized_message_count INTEGER NOT NULL
+                CHECK (summarized_message_count >= 0),
+            revision INTEGER NOT NULL CHECK (revision >= 1),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE
+        );
         """
     )

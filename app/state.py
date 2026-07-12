@@ -1,17 +1,25 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import MutableMapping
 from typing import Any
 
 
 DEFAULT_API_BASE_URL = "http://localhost:8000"
+WELCOME_MESSAGE = (
+    "Hi! I'm your virtual IT & Security assistant. I can answer questions from the "
+    "approved knowledge base, explain internal procedures, and help with security, "
+    "access, software, and support topics. How can I help?"
+)
+CONVERSATION_TITLE_MAX_LENGTH = 60
 
 
 def ensure_state(state: MutableMapping[str, Any]) -> None:
-    state.setdefault("messages", [])
-    state.setdefault("latest_ask_run_id", None)
     state.setdefault("conversation_id", None)
+    if not state.get("messages"):
+        state["messages"] = _initial_messages()
+    state.setdefault("latest_ask_run_id", None)
     state.setdefault("api_base_url", _configured_api_base_url())
     state.setdefault("retrieval_mode", "hybrid")
     state.setdefault("filter_topic", "")
@@ -25,7 +33,6 @@ def ensure_state(state: MutableMapping[str, Any]) -> None:
     state.setdefault("max_chunks", 3)
     state.setdefault("max_context_chars", 7000)
     state.setdefault("submitted_feedback", set())
-    state.setdefault("request_detail", None)
 
 
 def _configured_api_base_url() -> str:
@@ -34,14 +41,60 @@ def _configured_api_base_url() -> str:
 
 
 def clear_chat(state: MutableMapping[str, Any]) -> None:
-    state["messages"] = []
-    state["latest_ask_run_id"] = None
-    state["request_detail"] = None
+    """Reset to a genuinely new chat instead of hiding server-side history."""
+
+    start_new_conversation(state)
 
 
 def start_new_conversation(state: MutableMapping[str, Any]) -> None:
-    clear_chat(state)
+    state["messages"] = _initial_messages()
+    state["latest_ask_run_id"] = None
     state["conversation_id"] = None
+
+
+def load_conversation(
+    state: MutableMapping[str, Any],
+    conversation_id: str,
+    stored_messages: list[dict[str, Any]],
+) -> None:
+    messages: list[dict[str, Any]] = []
+    latest_ask_run_id: str | None = None
+    submitted_feedback = state.setdefault("submitted_feedback", set())
+
+    for stored_message in stored_messages:
+        role = str(stored_message.get("role") or "").strip().lower()
+        content = str(stored_message.get("content") or "").strip()
+        if role not in {"user", "assistant"} or not content:
+            continue
+        if role == "user":
+            messages.append({"role": "user", "content": content})
+            continue
+
+        ask_run_id_value = stored_message.get("ask_run_id")
+        ask_run_id = str(ask_run_id_value) if ask_run_id_value else None
+        assistant_message = _assistant_message(
+            content,
+            ask_run_id=ask_run_id,
+            citations=_dict_list(stored_message.get("citations")),
+            timing=_dict_value(stored_message.get("timing")),
+        )
+        assistant_message["feedback_submitted"] = bool(
+            ask_run_id and ask_run_id in submitted_feedback
+        )
+        messages.append(assistant_message)
+        if ask_run_id:
+            latest_ask_run_id = ask_run_id
+
+    state["messages"] = messages or _initial_messages()
+    state["conversation_id"] = conversation_id
+    state["latest_ask_run_id"] = latest_ask_run_id
+
+
+def conversation_title(prompt: str) -> str:
+    compact = re.sub(r"\s+", " ", prompt).strip()
+    if len(compact) <= CONVERSATION_TITLE_MAX_LENGTH:
+        return compact
+    return f"{compact[: CONVERSATION_TITLE_MAX_LENGTH - 1].rstrip()}…"
 
 
 def append_user_message(state: MutableMapping[str, Any], content: str) -> None:
@@ -146,3 +199,19 @@ def _assistant_message(
         "used_citation_ids": [],
         "feedback_submitted": False,
     }
+
+
+def _initial_messages() -> list[dict[str, Any]]:
+    message = _assistant_message(WELCOME_MESSAGE)
+    message["is_intro"] = True
+    return [message]
+
+
+def _dict_list(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        return []
+    return [dict(item) for item in value if isinstance(item, dict)]
+
+
+def _dict_value(value: Any) -> dict[str, Any]:
+    return dict(value) if isinstance(value, dict) else {}

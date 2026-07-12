@@ -1,5 +1,56 @@
 # Changelog
 
+## Unreleased — 2026-07-12
+
+- Reworked the assistant from a deterministic FAQ/refusal flow into a chat-first RAG
+  flow with hidden LLM response modes for grounded answers, clarification,
+  insufficient context, out-of-scope requests, normal conversation, and security
+  refusal. Added a dedicated uncited draft mode for transforming user-reported
+  conversation facts; only grounded mode can retain citations.
+- Fixed the observed lost-laptop regression where streamed draft text was replaced
+  at finalization by `required_citations_missing`, and removed internal `[int_...]`
+  source-ID markers from user-visible answers.
+- Converted post-generation citation/mode mismatches from destructive refusals into
+  advisory diagnostics: invalid markers are sanitized, missing citations leave empty
+  source cards, and the LLM's non-empty answer remains authoritative. Prompt leakage
+  and direct input-security violations remain hard blocks.
+- Narrowed the deterministic input guard to noise/abuse, prompt extraction, rule
+  bypass, and state-assignment attempts; meaningful short chat reaches the LLM.
+  Added Serbian Latin/Cyrillic prompt-extraction and bypass detection while preserving
+  legitimate defensive-security questions.
+- Send persisted history as native chronological `user`/`assistant` messages instead
+  of embedding a labelled transcript inside the current user prompt.
+- Added revisioned conversation summaries after 15 persisted messages, kept the
+  newest completed pair verbatim, removed the six-turn prompt cap, and removed the
+  workflow depth counter.
+- Added persisted, titled conversation navigation in Streamlit with reopen, switch,
+  new-chat, and delete behavior plus one non-persisted welcome message.
+- Added animated three-dot waiting feedback and restored visible model-delta
+  streaming for active workflows; final text/citations remain authoritative.
+- Added compact Sources and Feedback actions below each answer; both open modal
+  dialogs instead of consuming transcript space.
+- Removed IT ticket/request creation from the Streamlit UI to keep the assignment
+  focused on retrieval, grounding, evaluation, memory, citations, and feedback.
+- Added Serbian Latin/Cyrillic query detection and bounded English IT/security aliases
+  before intent detection and lexical/vector/hybrid retrieval, without an extra LLM
+  call. Added real 11-question Serbian lexical, vector, and hybrid development reports
+  with Hit@1/Hit@3/Hit@5/MRR `1.0000` and explicit non-holdout limitations.
+- Added best-effort incident-draft follow-through so known facts are reused and an
+  ambiguous ticket-versus-supervisor destination no longer causes a clarification
+  loop.
+- Bounded provider latency with an 8.5-second request deadline, one application
+  attempt, disabled SDK retries, smaller output budget, bounded embedding/Qdrant
+  waits, and lexical degradation for a failed hybrid vector branch.
+- Generated current schema-v2 development and holdout vector/hybrid reports against
+  the live 279-vector Qdrant collection. Vector passes both Hit@3 gates; hybrid passes
+  development and narrowly fails holdout (`0.8462 < 0.85`).
+- Passed the repository's 12/12 bound-API smoke with the configured external model,
+  including supported generation, out-of-scope handling, true SSE streaming,
+  feedback, statistics, and PDF source serving. A separate Serbian Figma conversation
+  confirmed cited follow-up memory and sub-eight-second completion.
+- Updated architecture, memory, security/defense, demo, evaluation, checklist,
+  diagrams, and SoT documentation. The isolated suite now passes with **375 tests**.
+
 ## 1.0.0 — 2026-07-11
 
 - Corrected retrieval evaluation to use supported-only Hit@K and MRR denominators.
@@ -21,4 +72,8 @@
 
 At the final offline checkpoint, the complete isolated suite passed with **249 tests**, compileall passed for `src`, `app`, and `tests`, and the offline verifier repeated the same 249-test result plus the development lexical gate. Documentation/link, strict-JSON, whitespace, and SVG checks passed. The runtime SQLite file remained unchanged within the validation session and was removed from Git tracking. The exact two-turn malware evidence is an automated service-level test with temporary SQLite and controlled dependencies; it is not a live external-model browser result.
 
-Current measured split-level retrieval evidence remains lexical-only. Development lexical Hit@3 is `0.9000` and passes the `0.85` gate; holdout lexical Hit@3 is `0.7692` and **fails** that gate. A subsequent live pass confirmed a green Qdrant collection with 279 stored 1,536-dimensional cosine vectors, a healthy isolated API, deterministic no-LLM refusals in lexical/vector/hybrid modes, the refusal SSE contract, and inline source PDF `HEAD`/`GET`. A real Chrome startup/configuration smoke also passed with the configured API URL, healthy dependency indicators, usable lexical/new-conversation controls, and no severe console or functional HTTP errors. Full vector/hybrid split evaluations, supported external-LLM generation, aggregate answer evaluation, and the remaining browser interaction matrix were not completed. No result is inferred or fabricated for those checks.
+At the `1.0.0` snapshot, measured split-level retrieval evidence was lexical-only.
+Development lexical Hit@3 was `0.9000`; holdout lexical Hit@3 was `0.7692` and
+failed the gate. Later Unreleased evidence above supersedes only the runtime and
+vector/hybrid gaps; aggregate answer evaluation and the final browser interaction
+matrix remain incomplete.

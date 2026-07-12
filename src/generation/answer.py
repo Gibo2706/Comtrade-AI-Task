@@ -73,7 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--no-post-ranking", action="store_true")
     parser.add_argument("--temperature", type=float, default=get_env_float("LLM_TEMPERATURE", 0.1))
-    parser.add_argument("--max-tokens", type=int, default=get_env_int("LLM_MAX_TOKENS", 900))
+    parser.add_argument("--max-tokens", type=int, default=get_env_int("LLM_MAX_TOKENS", 700))
     parser.add_argument("--concise", dest="concise_answers", action="store_true")
     parser.add_argument("--no-concise", dest="concise_answers", action="store_false")
     parser.set_defaults(concise_answers=get_env_bool("RAG_CONCISE_ANSWERS", True))

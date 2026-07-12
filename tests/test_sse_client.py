@@ -1,5 +1,6 @@
 import requests
 
+from app import sse_client
 from app.sse_client import parse_sse_lines, stream_ask
 
 
@@ -64,10 +65,11 @@ def test_parse_sse_lines_handles_final_sources_event() -> None:
 
 def test_stream_ask_uses_streaming_post(monkeypatch) -> None:
     calls = []
+    response = FakeResponse()
 
     def fake_post(url, **kwargs):
         calls.append({"url": url, **kwargs})
-        return FakeResponse()
+        return response
 
     monkeypatch.setattr("app.sse_client.requests.post", fake_post)
 
@@ -76,6 +78,18 @@ def test_stream_ask_uses_streaming_post(monkeypatch) -> None:
     assert events[-1]["event"] == "done"
     assert calls[0]["url"] == "http://api.test/ask/stream"
     assert calls[0]["stream"] is True
+    assert calls[0]["timeout"] == sse_client.DEFAULT_TIMEOUT
+    assert response.iter_lines_calls == [
+        {"chunk_size": sse_client.SSE_CHUNK_SIZE, "decode_unicode": True}
+    ]
+
+
+def test_sse_timeout_is_aligned_with_response_deadline() -> None:
+    connect_timeout, read_timeout = sse_client.DEFAULT_TIMEOUT
+
+    assert connect_timeout <= 3
+    assert 10 <= read_timeout <= 12
+    assert sse_client.SSE_CHUNK_SIZE == 1
 
 
 def test_stream_ask_yields_error_on_connection_failure(monkeypatch) -> None:
@@ -95,6 +109,9 @@ def test_stream_ask_yields_error_on_connection_failure(monkeypatch) -> None:
 
 
 class FakeResponse:
+    def __init__(self):
+        self.iter_lines_calls = []
+
     def __enter__(self):
         return self
 
@@ -104,7 +121,10 @@ class FakeResponse:
     def raise_for_status(self) -> None:
         return None
 
-    def iter_lines(self, decode_unicode: bool = False):
+    def iter_lines(self, chunk_size: int = 512, decode_unicode: bool = False):
+        self.iter_lines_calls.append(
+            {"chunk_size": chunk_size, "decode_unicode": decode_unicode}
+        )
         return iter(
             [
                 "event: answer_delta",

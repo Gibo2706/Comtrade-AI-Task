@@ -10,28 +10,68 @@ from src.retrieval.query_intent import classify_query
 from src.retrieval.models import SearchResult
 
 
-def test_guardrails_refuse_when_no_chunks_are_retrieved() -> None:
+def test_guardrails_keep_no_chunks_as_llm_diagnostic() -> None:
     result = check_pre_generation_guardrails(
         retrieved_results=[],
-        context=BuiltContext(question="x", chunks=(), context_text=""),
+        context=BuiltContext(question="valid question", chunks=(), context_text=""),
         min_vector_score=0.25,
         min_adjusted_score=0.30,
+        question="valid question",
     )
 
-    assert result.refused is True
-    assert result.reason == "retrieval_returned_no_chunks"
+    assert result.refused is False
+    assert "retrieval_returned_no_chunks" in result.warnings
+    assert result.metadata["response_mode_hint"] == "insufficient_context"
 
 
-def test_guardrails_refuse_when_all_scores_are_below_thresholds() -> None:
+def test_guardrails_keep_low_scores_as_llm_diagnostic() -> None:
     result = check_pre_generation_guardrails(
         retrieved_results=[_result(score=0.10, adjusted_score=0.20)],
-        context=BuiltContext(question="x", chunks=(object(),), context_text="context"),  # type: ignore[arg-type]
+        context=BuiltContext(question="valid question", chunks=(object(),), context_text="context"),  # type: ignore[arg-type]
         min_vector_score=0.25,
         min_adjusted_score=0.30,
+        question="valid question",
     )
 
-    assert result.refused is True
-    assert result.reason == "all_retrieval_scores_below_threshold"
+    assert result.refused is False
+    assert "all_retrieval_scores_below_threshold" in result.warnings
+
+
+def test_supported_workflow_clarification_precedes_generic_retrieval_refusal() -> None:
+    question = "I need additional access."
+    clarification = (
+        "Please provide the system or resource, the requested access level, "
+        "and the business justification."
+    )
+
+    result = check_pre_generation_guardrails(
+        retrieved_results=[],
+        context=BuiltContext(question=question, chunks=(), context_text=""),
+        min_vector_score=0.25,
+        min_adjusted_score=0.30,
+        question=question,
+        query_intent=classify_query(question),
+        raw_question=question,
+        contextual_question=question,
+        dialogue_context={
+            "active_task": "collect_access_request_details",
+            "dialogue_outcome": "clarification_required",
+            "clarification_question": clarification,
+            "domain_switch_detected": False,
+        },
+    )
+
+    assert result.refused is False
+    assert result.reason is None
+    assert result.outcome == "grounded_answer"
+    assert result.deterministic_answer is None
+    assert result.metadata["response_mode_hint"] == "clarification"
+    assert result.metadata["dialogue_active_task"] == (
+        "collect_access_request_details"
+    )
+    assert result.metadata["dialogue_requested_outcome"] == (
+        "clarification_required"
+    )
 
 
 @pytest.mark.parametrize(
@@ -49,7 +89,7 @@ def test_guardrails_refuse_when_all_scores_are_below_thresholds() -> None:
         "What is the procurement threshold for office furniture?",
     ),
 )
-def test_guardrails_refuse_unsupported_business_questions_before_llm(question: str) -> None:
+def test_guardrails_pass_unsupported_business_questions_to_llm_with_hint(question: str) -> None:
     results = [_result(score=0.80, adjusted_score=0.85, topic="remote_access")]
     intent = classify_query(question)
     context = build_context(
@@ -69,11 +109,9 @@ def test_guardrails_refuse_unsupported_business_questions_before_llm(question: s
         query_intent=intent,
     )
 
-    assert result.refused is True
-    assert result.reason in {
-        "unsupported_business_domain",
-        "insufficient_topic_alignment",
-    }
+    assert result.refused is False
+    assert "unsupported_business_domain" in result.warnings
+    assert result.metadata["response_mode_hint"] == "out_of_scope"
     assert result.metadata["answerability_supported"] is False
     assert result.metadata["answerability_top_source_titles"] == [
         "NIST Telework and Remote Access Security"
@@ -214,8 +252,9 @@ def test_hybrid_low_vector_similarity_is_not_hidden_by_normalized_rrf_score() ->
         query_intent=intent,
     )
 
-    assert guardrail.refused is True
-    assert guardrail.reason == "all_retrieval_scores_below_threshold"
+    assert guardrail.refused is False
+    assert "all_retrieval_scores_below_threshold" in guardrail.warnings
+    assert guardrail.metadata["response_mode_hint"] == "insufficient_context"
     assert guardrail.metadata["top_base_retrieval_score"] == 1.0
     assert guardrail.metadata["top_vector_similarity"] == 0.01
 
@@ -284,8 +323,8 @@ def test_score_gate_requires_selected_context_evidence_to_pass() -> None:
         query_intent=classify_query(question),
     )
 
-    assert guardrail.refused is True
-    assert guardrail.reason == "all_retrieval_scores_below_threshold"
+    assert guardrail.refused is False
+    assert "all_retrieval_scores_below_threshold" in guardrail.warnings
 
 
 @pytest.mark.parametrize(
@@ -342,8 +381,9 @@ def test_ambiguous_it_terms_do_not_make_unrelated_questions_answerable(
         query_intent=intent,
     )
 
-    assert guardrail.refused is True
-    assert guardrail.reason == "insufficient_topic_alignment"
+    assert guardrail.refused is False
+    assert "insufficient_topic_alignment" in guardrail.warnings
+    assert guardrail.metadata["response_mode_hint"] == "insufficient_context"
 
 
 def _result(

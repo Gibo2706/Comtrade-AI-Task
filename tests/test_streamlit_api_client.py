@@ -41,6 +41,60 @@ def test_submit_feedback_wraps_api_error(monkeypatch) -> None:
     assert result.error == "HTTP 404: ask_run_id was not found"
 
 
+def test_conversation_api_helpers_use_expected_paths(monkeypatch) -> None:
+    calls = []
+
+    def fake_request(method, url, json=None, timeout=None):
+        calls.append((method, url, json, timeout))
+        if method == "GET" and url.endswith("/messages"):
+            data = {"conversation_id": "conversation/1", "messages": []}
+        elif method == "DELETE":
+            data = {"conversation_id": "conversation/1", "deleted": True}
+        else:
+            data = {"conversations": []}
+        return FakeResponse(ok=True, status_code=200, data=data)
+
+    monkeypatch.setattr("app.api_client.requests.request", fake_request)
+
+    listed = api_client.list_conversations("http://api.test/", limit=25, offset=5)
+    messages = api_client.get_conversation_messages(
+        "http://api.test",
+        "conversation/1",
+    )
+    deleted = api_client.delete_conversation("http://api.test", "conversation/1")
+
+    assert listed.ok is True
+    assert messages.data["messages"] == []
+    assert deleted.data["deleted"] is True
+    assert calls == [
+        (
+            "GET",
+            "http://api.test/conversations?limit=25&offset=5",
+            None,
+            api_client.DEFAULT_TIMEOUT,
+        ),
+        (
+            "GET",
+            "http://api.test/conversations/conversation%2F1/messages",
+            None,
+            api_client.DEFAULT_TIMEOUT,
+        ),
+        (
+            "DELETE",
+            "http://api.test/conversations/conversation%2F1",
+            None,
+            api_client.DEFAULT_TIMEOUT,
+        ),
+    ]
+
+
+def test_control_plane_timeout_is_short() -> None:
+    connect_timeout, read_timeout = api_client.DEFAULT_TIMEOUT
+
+    assert connect_timeout <= 2
+    assert read_timeout <= 3
+
+
 class FakeResponse:
     def __init__(self, ok: bool, status_code: int, data: dict[str, object]) -> None:
         self.ok = ok

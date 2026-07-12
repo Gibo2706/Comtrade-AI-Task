@@ -138,7 +138,7 @@ If an individual PDF fails extraction, the ingestion report records the failure 
 - `data/index/indexing_report.json`
 - `data/index/indexing_report.md`
 
-The repository contains a historical report for 279 indexed chunks with 1,536-dimensional `text-embedding-3-small` vectors and no recorded failures. That report describes its original run only. Later live validation confirmed the current collection is green with 279 stored vectors, the expected dimensions and cosine distance, and valid sample citation metadata. No reindex was required. This infrastructure result is not a substitute for the still-missing vector/hybrid split benchmarks.
+The repository contains a historical report for 279 indexed chunks with 1,536-dimensional `text-embedding-3-small` vectors and no recorded failures. That report describes its original run only. Later live validation confirmed the current collection is green with 279 stored vectors, the expected dimensions and cosine distance, and valid sample citation metadata. No reindex was required. Current vector/hybrid split reports measure retrieval quality separately from this infrastructure check.
 
 Indexing calls an external embeddings API and can incur cost. `RECREATE_COLLECTION` controls destructive collection recreation; keep it disabled unless a deliberate full rebuild is intended and the target collection is confirmed.
 
