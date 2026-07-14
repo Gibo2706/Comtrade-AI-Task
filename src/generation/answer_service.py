@@ -193,13 +193,15 @@ def generate_answer(
     llm_provider: LLMProvider | None = None,
     search_fn: SearchFn | None = None,
 ) -> dict[str, Any]:
-    request_deadline = new_request_deadline()
+    initial_response_deadline = new_initial_response_deadline()
     prepared = prepare_answer_run(config, search_fn=search_fn)
     if prepared.pre_guardrail.outcome != "grounded_answer":
         return build_pre_generation_refusal_result(prepared)
 
     provider = llm_provider or _build_configured_provider(
-        request_timeout_seconds=remaining_request_seconds(request_deadline)
+        request_timeout_seconds=remaining_initial_response_seconds(
+            initial_response_deadline
+        )
     )
     messages = build_messages(
         config.question,
@@ -222,7 +224,7 @@ def generate_answer(
         )
         llm_latency_ms = _elapsed_ms(llm_start)
 
-    remaining_request_seconds(request_deadline)
+    remaining_initial_response_seconds(initial_response_deadline)
 
     return build_final_answer_result(
         prepared=prepared,
@@ -972,15 +974,20 @@ def _not_called_llm_metadata() -> dict[str, Any]:
     }
 
 
-def new_request_deadline() -> float:
-    return time.monotonic() + get_env_float("RAG_REQUEST_TIMEOUT_SECONDS", 9.0)
+def new_initial_response_deadline() -> float:
+    legacy_timeout = get_env_float("RAG_REQUEST_TIMEOUT_SECONDS", 9.0)
+    timeout_seconds = get_env_float(
+        "RAG_INITIAL_RESPONSE_TIMEOUT_SECONDS",
+        legacy_timeout,
+    )
+    return time.monotonic() + timeout_seconds
 
 
-def remaining_request_seconds(deadline: float) -> float:
+def remaining_initial_response_seconds(deadline: float) -> float:
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise AnswerGenerationError(
-            "The answer request exceeded its configured end-to-end deadline."
+            "The answer request did not begin model output within its configured deadline."
         )
     return remaining
 

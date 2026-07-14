@@ -1,3 +1,6 @@
+import pytest
+
+import src.generation.answer_service as answer_service_module
 from src.generation.models import AnswerRunConfig
 from src.generation.streaming import stream_answer_result
 from src.llm.base import LLMResponse, LLMStreamDelta
@@ -176,6 +179,32 @@ def test_streaming_uncited_grounded_answer_is_not_replaced_at_finalization() -> 
     )
 
 
+def test_streaming_deadline_only_applies_until_initial_model_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = {"now": 0.0}
+    monkeypatch.setenv("RAG_INITIAL_RESPONSE_TIMEOUT_SECONDS", "1.0")
+    monkeypatch.setattr(answer_service_module.time, "monotonic", lambda: clock["now"])
+    provider = DeadlineCrossingStreamingProvider(clock)
+
+    events = list(
+        stream_answer_result(
+            AnswerRunConfig(
+                question="What should I do if I clicked a phishing link?",
+                top_k=1,
+                candidate_k=1,
+                max_chunks=1,
+            ),
+            llm_provider=provider,
+            search_fn=fake_search,
+        )
+    )
+
+    final = next(event for event in events if event.event == "answer_final")
+    assert final.data["text"] == "Follow these steps. [1]"
+    assert clock["now"] == 2.0
+
+
 class FakeStreamingProvider:
     provider_name = "fake"
     model_name = "fake-model"
@@ -211,6 +240,28 @@ class FakeStreamingProvider:
                     else None
                 ),
             )
+
+
+class DeadlineCrossingStreamingProvider(FakeStreamingProvider):
+    def __init__(self, clock: dict[str, float]) -> None:
+        super().__init__()
+        self.clock = clock
+
+    def stream_complete(
+        self,
+        messages: list[dict[str, str]],
+        temperature: float,
+        max_tokens: int,
+    ):
+        self.stream_calls += 1
+        assert messages
+        yield LLMStreamDelta(text="RESPONSE_MODE: grounded_answer\n\n")
+        self.clock["now"] = 2.0
+        yield LLMStreamDelta(
+            text="Follow these steps. [1]",
+            finish_reason="stop",
+            usage={"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+        )
 
 
 def fake_search(

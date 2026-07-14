@@ -12,9 +12,9 @@ from src.generation.answer_service import (
     build_final_answer_result,
     build_messages,
     build_pre_generation_refusal_result,
-    new_request_deadline,
+    new_initial_response_deadline,
     prepare_answer_run,
-    remaining_request_seconds,
+    remaining_initial_response_seconds,
 )
 from src.generation.guardrails import looks_like_prompt_leak
 from src.generation.models import AnswerRunConfig
@@ -37,7 +37,7 @@ def stream_answer_result(
     llm_provider: LLMProvider | None = None,
     search_fn: SearchFn | None = None,
 ) -> Iterator[AnswerStreamEvent]:
-    request_deadline = new_request_deadline()
+    initial_response_deadline = new_initial_response_deadline()
     yield AnswerStreamEvent(
         "status",
         {"stage": "retrieval", "message": "Retrieving relevant sources"},
@@ -58,7 +58,9 @@ def stream_answer_result(
     )
 
     provider = llm_provider or build_configured_provider(
-        request_timeout_seconds=remaining_request_seconds(request_deadline)
+        request_timeout_seconds=remaining_initial_response_seconds(
+            initial_response_deadline
+        )
     )
     messages = build_messages(
         config.question,
@@ -90,6 +92,7 @@ def stream_answer_result(
                 temperature=config.temperature,
                 max_tokens=config.max_tokens,
             )
+            remaining_initial_response_seconds(initial_response_deadline)
             response_mode, visible_content = parse_response_envelope(response.content)
             if looks_like_prompt_leak(visible_content):
                 response_mode = "security_refusal"
@@ -106,12 +109,16 @@ def stream_answer_result(
         else:
             envelope_parser = ResponseEnvelopeStreamParser()
             visible_so_far = ""
+            initial_model_output_received = False
             for delta in provider.stream_complete(
                 messages=messages,
                 temperature=config.temperature,
                 max_tokens=config.max_tokens,
             ):
-                remaining_request_seconds(request_deadline)
+                if not initial_model_output_received:
+                    remaining_initial_response_seconds(initial_response_deadline)
+                    if delta.text:
+                        initial_model_output_received = True
                 usage = delta.usage or usage
                 finish_reason = delta.finish_reason or finish_reason
                 if delta.raw_metadata:
@@ -140,8 +147,6 @@ def stream_answer_result(
                     yield AnswerStreamEvent("answer_delta", {"text": visible_text})
                 response_mode = envelope_parser.mode or "grounded_answer"
             llm_latency_ms = _elapsed_ms(llm_start)
-
-    remaining_request_seconds(request_deadline)
 
     content = "".join(deltas)
     if not content.strip():

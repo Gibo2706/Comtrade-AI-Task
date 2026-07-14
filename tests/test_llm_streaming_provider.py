@@ -1,5 +1,6 @@
 import pytest
 
+import src.llm.openai_compatible_provider as provider_module
 from src.llm.openai_compatible_provider import (
     OpenAICompatibleProvider,
     OpenAICompatibleProviderError,
@@ -79,6 +80,56 @@ def test_stream_failure_after_first_token_is_not_retried() -> None:
     assert len(client.calls) == 1
 
 
+def test_active_stream_can_finish_after_initial_output_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = {"now": 0.0}
+    monkeypatch.setattr(provider_module.time, "monotonic", lambda: clock["now"])
+    client = DeadlineCrossingClient(clock)
+    provider = OpenAICompatibleProvider(
+        api_key="test-key",
+        model_name="test-model",
+        client=client,
+        max_retries=1,
+        request_timeout_seconds=1.0,
+        stream_include_usage=False,
+    )
+
+    deltas = list(
+        provider.stream_complete(
+            messages=[{"role": "user", "content": "Hello"}],
+            max_tokens=25,
+        )
+    )
+
+    assert [delta.text for delta in deltas] == ["first", " second"]
+    assert clock["now"] == 2.0
+
+
+def test_stream_still_enforces_deadline_before_initial_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = {"now": 0.0}
+    monkeypatch.setattr(provider_module.time, "monotonic", lambda: clock["now"])
+    client = LateInitialOutputClient(clock)
+    provider = OpenAICompatibleProvider(
+        api_key="test-key",
+        model_name="test-model",
+        client=client,
+        max_retries=1,
+        request_timeout_seconds=1.0,
+        stream_include_usage=False,
+    )
+
+    with pytest.raises(OpenAICompatibleProviderError, match="application deadline"):
+        list(
+            provider.stream_complete(
+                messages=[{"role": "user", "content": "Hello"}],
+                max_tokens=25,
+            )
+        )
+
+
 class StreamingChatClient:
     def __init__(self) -> None:
         self.calls: list[dict[str, object]] = []
@@ -91,6 +142,18 @@ class StreamOptionsRejectingClient(StreamingChatClient):
 
 class MidStreamFailingClient(StreamingChatClient):
     pass
+
+
+class DeadlineCrossingClient(StreamingChatClient):
+    def __init__(self, clock: dict[str, float]) -> None:
+        self.clock = clock
+        super().__init__()
+
+
+class LateInitialOutputClient(StreamingChatClient):
+    def __init__(self, clock: dict[str, float]) -> None:
+        self.clock = clock
+        super().__init__()
 
 
 class StreamingChat:
@@ -110,6 +173,10 @@ class StreamingCompletions:
             return [_chunk("Follow", finish_reason="stop")]
         if isinstance(self._client, MidStreamFailingClient):
             return _failing_stream()  # type: ignore[return-value]
+        if isinstance(self._client, DeadlineCrossingClient):
+            return _deadline_crossing_stream(self._client.clock)  # type: ignore[return-value]
+        if isinstance(self._client, LateInitialOutputClient):
+            return _late_initial_output_stream(self._client.clock)  # type: ignore[return-value]
         return [
             _chunk("Follow"),
             _chunk(" these"),
@@ -143,3 +210,14 @@ def _chunk(text: str, finish_reason: str | None = None) -> dict[str, object]:
 def _failing_stream():
     yield _chunk("partial")
     raise RuntimeError("connection interrupted")
+
+
+def _deadline_crossing_stream(clock: dict[str, float]):
+    yield _chunk("first")
+    clock["now"] = 2.0
+    yield _chunk(" second", finish_reason="stop")
+
+
+def _late_initial_output_stream(clock: dict[str, float]):
+    clock["now"] = 2.0
+    yield _chunk("late", finish_reason="stop")

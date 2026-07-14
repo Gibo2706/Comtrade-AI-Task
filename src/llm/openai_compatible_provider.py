@@ -129,7 +129,7 @@ class OpenAICompatibleProvider:
         if max_tokens <= 0:
             raise ValueError("max_tokens must be positive")
 
-        deadline = time.monotonic() + self._request_timeout_seconds
+        initial_output_deadline = time.monotonic() + self._request_timeout_seconds
         last_error: Exception | None = None
         token_limit_parameter = (
             "max_completion_tokens"
@@ -154,9 +154,12 @@ class OpenAICompatibleProvider:
                         include_temperature=include_temperature,
                         include_reasoning_effort=include_reasoning_effort,
                         include_verbosity=include_verbosity,
-                        deadline=deadline,
+                        deadline=initial_output_deadline,
                     )
-                    _ensure_before_deadline(deadline, self._request_timeout_seconds)
+                    _ensure_before_deadline(
+                        initial_output_deadline,
+                        self._request_timeout_seconds,
+                    )
                     return _response_from_chat_completion(
                         response,
                         fallback_model=self._model_name,
@@ -188,7 +191,7 @@ class OpenAICompatibleProvider:
                 break
             _sleep_before_retry(
                 self._backoff_seconds * (2 ** (attempt - 1)),
-                deadline=deadline,
+                deadline=initial_output_deadline,
                 timeout_seconds=self._request_timeout_seconds,
             )
 
@@ -220,7 +223,7 @@ class OpenAICompatibleProvider:
         if max_tokens <= 0:
             raise ValueError("max_tokens must be positive")
 
-        deadline = time.monotonic() + self._request_timeout_seconds
+        initial_output_deadline = time.monotonic() + self._request_timeout_seconds
         token_limit_parameter = (
             "max_completion_tokens"
             if _prefers_max_completion_tokens(self._model_name)
@@ -250,12 +253,20 @@ class OpenAICompatibleProvider:
                         include_stream_options=include_stream_options,
                         include_reasoning_effort=include_reasoning_effort,
                         include_verbosity=include_verbosity,
-                        deadline=deadline,
+                        deadline=initial_output_deadline,
                     )
                     for delta in _stream_deltas_from_chat_completion(
                         stream, fallback_model=self._model_name
                     ):
-                        _ensure_before_deadline(deadline, self._request_timeout_seconds)
+                        # The short application budget protects time-to-first-output.
+                        # Once an SSE stream is active, the SDK's read timeout still
+                        # protects every network read; imposing the same value as a
+                        # total response deadline would abort healthy long answers.
+                        if not emitted_output:
+                            _ensure_before_deadline(
+                                initial_output_deadline,
+                                self._request_timeout_seconds,
+                            )
                         if delta.text:
                             emitted_output = True
                         yield delta
@@ -296,7 +307,7 @@ class OpenAICompatibleProvider:
             if attempt < self._max_retries and _is_retryable_error(last_error):
                 _sleep_before_retry(
                     self._backoff_seconds * (2 ** (attempt - 1)),
-                    deadline=deadline,
+                    deadline=initial_output_deadline,
                     timeout_seconds=self._request_timeout_seconds,
                 )
             else:
